@@ -40,11 +40,11 @@
 
   <!-- Núi trung cảnh -->
   <path d="M-150 1420 Q80 1180 280 1250 Q450 1310 580 1180 Q750 1010 920 1180 Q1080 1340 1180 1280 L1180 1920 L-150 1920 Z"
-        fill="#3a352a" opacity="0.8"/>
+        fill="#5b5140" opacity="0.8"/>
 
   <!-- Núi gần -->
   <path d="M-180 1600 Q100 1380 300 1470 Q520 1580 700 1430 Q900 1270 1200 1450 L1200 1920 L-180 1920 Z"
-        fill="#28241c" opacity="0.95"/>
+        fill="#514638" opacity="0.95"/>
 
   <!-- Cành tùng xa -->
   <g opacity="0.4" stroke="#6b6150" stroke-width="2.5" fill="none" filter="url(#mist1)">
