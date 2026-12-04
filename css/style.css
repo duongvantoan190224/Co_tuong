@@ -9,7 +9,9 @@ body {
   position: relative; display: flex; flex-direction: column; justify-content: space-between;
   width: 100vw; height: 100dvh; max-width: calc(100dvh * 9 / 16); max-height: 100dvh;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-  background: linear-gradient(180deg, #464034 0%, #2f2b23 100%);
+  background-color: #2f2b23;
+  background-image: linear-gradient(rgba(25, 22, 17, 0.25), rgba(25, 22, 17, 0.25)), url('../assets/bg-son-thuy.svg');
+  background-size: cover; background-position: center; background-repeat: no-repeat;
   overflow: hidden;
 }
 @media (min-aspect-ratio: 9/16) { .game { width: calc(100dvh * 9 / 16); box-shadow: 0 0 60px #000; border-radius: 14px; } }
