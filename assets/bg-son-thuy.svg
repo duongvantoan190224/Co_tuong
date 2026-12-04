@@ -12,6 +12,14 @@
       <feGaussianBlur stdDeviation="4"/>
     </filter>
 
+    <filter id="lowerMist1" x="-20%" y="-100%" width="140%" height="300%">
+      <feGaussianBlur stdDeviation="32"/>
+    </filter>
+
+    <filter id="lowerRidgeBlur1" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+
     <linearGradient id="bgGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#dfe4de"/>
       <stop offset="25%" stop-color="#e8ece6"/>
@@ -62,14 +70,14 @@
 
     <!-- Núi đồi & khe suối phía dưới -->
     <path d="M-30,1430 L120,1380 L270,1405 L445,1360 L615,1385 L790,1325 L965,1350 L1110,1320 L1110,1920 L-30,1920 Z"
-          fill="url(#lowRidge1)" filter="url(#rockBlur1)"/>
+          fill="url(#lowRidge1)" filter="url(#lowerRidgeBlur1)"/>
 
     <!-- Dải sương/suối sáng uốn lượn phía dưới -->
     <path d="M-30,1510 C180,1485 370,1535 590,1505 C760,1480 920,1500 1110,1485 L1110,1560 C930,1585 760,1550 560,1575 C330,1600 150,1560 -30,1580 Z"
-          fill="#f4f6f2" opacity="0.78" filter="url(#mist1)"/>
+          fill="#f4f6f2" opacity="0.55" filter="url(#lowerMist1)"/>
 
     <!-- Lớp đồi tiền cảnh đáy -->
     <path d="M-30,1605 C195,1565 435,1615 680,1580 C860,1555 990,1575 1110,1565 L1110,1920 L-30,1920 Z"
-          fill="#848f85" opacity="0.34" filter="url(#rockBlur1)"/>
+          fill="#848f85" opacity="0.34" filter="url(#lowerRidgeBlur1)"/>
   </g>
 </svg>
