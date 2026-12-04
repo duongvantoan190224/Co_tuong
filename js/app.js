@@ -1,0 +1,266 @@
+import { BoardEngine, RED, BLACK, colorOf } from './engine.js';
+import { LocalBotAdapter } from './adapter.js';
+import { LEVELS } from './ai.js';
+
+const NS = 'http://www.w3.org/2000/svg';
+const CELL = 40, MX = 30, MY = 30;
+const CHARS = {
+  K: ['帥', '將'], A: ['仕', '士'], B: ['相', '象'], R: ['俥', '車'], N: ['傌', '馬'], C: ['炮', '包'], P: ['兵', '卒'],
+};
+const TIME_LIMIT = 15 * 60;
+const PLAYER = RED; // local player plays Red (bottom)
+const QUICK_CHATS = ['Chào bạn, chúc chơi vui!', 'Nước đi hay đấy!', 'Cho tôi suy nghĩ chút nhé', 'Chơi lại ván nữa nhé?', 'Cảm ơn bạn!'];
+const EMOJIS = ['😀', '😎', '😅', '😭', '😡', '👍', '👏', '🤝'];
+
+const $ = (id) => document.getElementById(id);
+const px = (c) => MX + c * CELL;
+const py = (r) => MY + r * CELL;
+function el(name, attrs = {}, parent) {
+  const n = document.createElementNS(NS, name);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+
+// ---------- Sound (Web Audio, synthesized) ----------
+class Sound {
+  constructor() { this.ctx = null; this.enabled = true; }
+  _ctx() {
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    return this.ctx;
+  }
+  _tone(freq, dur, { type = 'sine', gain = 0.3, when = 0, slide = 0 } = {}) {
+    const ctx = this._ctx(); if (!ctx || !this.enabled) return;
+    const t = ctx.currentTime + when;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  _noise(dur, gain, when = 0) {
+    const ctx = this._ctx(); if (!ctx || !this.enabled) return;
+    const len = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const s = ctx.createBufferSource(); s.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
+    const g = ctx.createGain(); g.gain.value = gain;
+    s.connect(f).connect(g).connect(ctx.destination); s.start(ctx.currentTime + when);
+  }
+  move() { this._tone(220, 0.09, { type: 'triangle', gain: 0.5, slide: -120 }); this._noise(0.04, 0.25); }
+  capture() { this.move(); this._tone(140, 0.18, { type: 'square', gain: 0.25, when: 0.05, slide: -60 }); this._noise(0.1, 0.4, 0.04); }
+  check() { this._tone(880, 0.15, { type: 'square', gain: 0.18 }); this._tone(1175, 0.25, { type: 'square', gain: 0.18, when: 0.15 }); }
+  end(win) { (win ? [523, 659, 784] : [392, 330, 262]).forEach((f, i) => this._tone(f, 0.3, { type: 'triangle', gain: 0.3, when: i * 0.18 })); }
+}
+
+// ---------- Game controller ----------
+class App {
+  constructor() {
+    this.engine = new BoardEngine();
+    this.adapter = new LocalBotAdapter('medium');
+    this.sound = new Sound();
+    this.level = 'medium';
+    this.emojiCount = 0;
+    this.adapter.onOpponentMove((m) => this.onOpponentMove(m));
+    this.adapter.onTimerSync(() => {});
+    this.svg = $('board');
+    this.drawGrid();
+    this.dynamic = el('g', {}, this.svg);
+    this.svg.addEventListener('pointerdown', (e) => this.onTap(e));
+    this.bindUI();
+    this.newGame();
+  }
+
+  drawGrid() {
+    const s = this.svg;
+    el('rect', { x: px(0), y: py(0), width: 8 * CELL, height: 9 * CELL, class: 'grid-border' }, s);
+    const line = (x1, y1, x2, y2) => el('line', { x1, y1, x2, y2, class: 'grid-line' }, s);
+    for (let r = 1; r < 9; r++) line(px(0), py(r), px(8), py(r));
+    for (let c = 1; c < 8; c++) { line(px(c), py(0), px(c), py(4)); line(px(c), py(5), px(c), py(9)); }
+    for (const r0 of [0, 7]) { line(px(3), py(r0), px(5), py(r0 + 2)); line(px(5), py(r0), px(3), py(r0 + 2)); }
+    // cross marks for cannons and pawns
+    const mark = (r, c) => {
+      const g = 4, l = 9;
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        if ((c === 0 && sx === -1) || (c === 8 && sx === 1)) continue;
+        const x = px(c), y = py(r);
+        el('polyline', { points: `${x + sx * (g + l)},${y + sy * g} ${x + sx * g},${y + sy * g} ${x + sx * g},${y + sy * (g + l)}`, class: 'grid-line' }, s);
+      }
+    };
+    for (const c of [1, 7]) { mark(2, c); mark(7, c); }
+    for (const c of [0, 2, 4, 6, 8]) { mark(3, c); mark(6, c); }
+    const t = el('text', { x: px(4), y: (py(4) + py(5)) / 2, class: 'river-text' }, s);
+    t.textContent = '楚河    漢界';
+    const tt = el('text', { x: px(4), y: (py(4) + py(5)) / 2 + 0.5, class: 'river-text', style: 'font-size:11px;letter-spacing:3px', dy: '1.7em' }, s);
+    tt.textContent = 'CỜ TƯỚNG';
+  }
+
+  bindUI() {
+    const chat = $('chat-panel'), emo = $('emoji-panel');
+    QUICK_CHATS.forEach((txt) => {
+      const b = document.createElement('button'); b.textContent = txt;
+      b.onclick = () => { chat.hidden = true; this.bubble('bubble-me', txt); };
+      chat.appendChild(b);
+    });
+    EMOJIS.forEach((em) => {
+      const b = document.createElement('button'); b.textContent = em;
+      b.onclick = () => { emo.hidden = true; this.emojiCount++; $('emoji-count').textContent = this.emojiCount; this.bubble('bubble-me', em); };
+      emo.appendChild(b);
+    });
+    $('btn-chat').onclick = () => { emo.hidden = true; chat.hidden = !chat.hidden; };
+    $('btn-emoji').onclick = () => { chat.hidden = true; emo.hidden = !emo.hidden; };
+    $('btn-menu').onclick = () => { $('menu-modal').hidden = false; };
+    $('m-close').onclick = () => { $('menu-modal').hidden = true; };
+    $('m-new').onclick = () => { $('menu-modal').hidden = true; this.newGame(); };
+    $('m-resign').onclick = () => { $('menu-modal').hidden = true; if (!this.over) this.endGame('lose', 'Bạn đã xin thua.'); };
+    $('m-sound').onclick = () => { this.sound.enabled = !this.sound.enabled; $('m-sound').textContent = `Âm thanh: ${this.sound.enabled ? 'Bật' : 'Tắt'}`; };
+    $('r-new').onclick = () => { $('result-modal').hidden = true; this.newGame(); };
+    const lv = $('levels');
+    Object.entries(LEVELS).forEach(([key, cfg]) => {
+      const b = document.createElement('button'); b.textContent = cfg.label; b.dataset.level = key;
+      b.onclick = () => { this.level = key; this.adapter.setLevel(key); this.refreshLevels(); };
+      lv.appendChild(b);
+    });
+    this.refreshLevels();
+  }
+
+  refreshLevels() {
+    document.querySelectorAll('#levels button').forEach((b) => b.classList.toggle('on', b.dataset.level === this.level));
+  }
+
+  bubble(id, text) {
+    const b = $(id); b.textContent = text; b.hidden = false;
+    clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 2200);
+  }
+
+  newGame() {
+    this.engine.reset();
+    this.adapter.start({ level: this.level });
+    this.selected = null; this.moves = []; this.last = null; this.over = false; this.thinking = false;
+    this.time = { [RED]: TIME_LIMIT, [BLACK]: TIME_LIMIT };
+    $('check-banner').hidden = true;
+    clearInterval(this.timer);
+    this.timer = setInterval(() => this.tick(), 1000);
+    this.render(); this.renderClocks();
+  }
+
+  tick() {
+    if (this.over) return;
+    const t = this.engine.turn;
+    this.time[t]--;
+    this.renderClocks();
+    this.adapter.syncTimer({ red: this.time[RED], black: this.time[BLACK] });
+    if (this.time[t] <= 0) {
+      this.endGame(t === PLAYER ? 'lose' : 'win', t === PLAYER ? 'Bạn đã hết giờ.' : 'Đối thủ đã hết giờ.');
+    }
+  }
+
+  renderClocks() {
+    const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
+    for (const [c, id] of [[RED, 'clock-r'], [BLACK, 'clock-b']]) {
+      const e = $(id); e.textContent = fmt(this.time[c]);
+      e.classList.toggle('active', !this.over && this.engine.turn === c);
+      e.classList.toggle('low', this.time[c] <= 30);
+    }
+  }
+
+  onTap(ev) {
+    if (this.over || this.thinking || this.engine.turn !== PLAYER) return;
+    $('chat-panel').hidden = true; $('emoji-panel').hidden = true;
+    const pt = this.svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+    const p = pt.matrixTransform(this.svg.getScreenCTM().inverse());
+    const c = Math.round((p.x - MX) / CELL), r = Math.round((p.y - MY) / CELL);
+    if (!BoardEngine.inside(r, c)) return;
+    this.tapCell(r, c);
+  }
+
+  tapCell(r, c) {
+    const piece = this.engine.at(r, c);
+    if (this.selected && this.moves.some(([mr, mc]) => mr === r && mc === c)) {
+      this.playMove(this.selected, [r, c]);
+      return;
+    }
+    if (piece && colorOf(piece) === PLAYER) {
+      this.selected = [r, c]; this.moves = this.engine.legalMoves(r, c);
+    } else { this.selected = null; this.moves = []; }
+    this.render();
+  }
+
+  playMove(from, to) {
+    const rec = this.engine.makeMove(from, to);
+    if (!rec) return;
+    this.selected = null; this.moves = [];
+    this.afterMove(rec);
+    if (!this.over && this.engine.turn !== PLAYER) {
+      this.thinking = true;
+      this.adapter.sendMove({ from, to }, this.engine.clone());
+    }
+  }
+
+  onOpponentMove(m) {
+    this.thinking = false;
+    if (this.over) return;
+    const rec = this.engine.makeMove(m.from, m.to);
+    if (rec) this.afterMove(rec);
+  }
+
+  afterMove(rec) {
+    this.last = rec;
+    const st = this.engine.getStatus();
+    $('check-banner').hidden = st.state !== 'check';
+    if (st.state === 'check') { this.sound.check(); setTimeout(() => { $('check-banner').hidden = true; }, 1400); }
+    else if (rec.captured) this.sound.capture(); else this.sound.move();
+    this.render(); this.renderClocks();
+    if (st.winner) {
+      const won = st.winner === PLAYER;
+      this.endGame(won ? 'win' : 'lose', st.state === 'checkmate' ? (won ? 'Chiếu hết! Bạn thắng.' : 'Bạn bị chiếu hết.') : (won ? 'Đối thủ hết nước đi.' : 'Bạn hết nước đi.'));
+    } else if (this.engine.isInsufficientMaterial()) {
+      this.endGame('draw', 'Hết quân tấn công — hòa cờ.');
+    }
+  }
+
+  endGame(result, text) {
+    this.over = true; this.thinking = false;
+    this.adapter.resign();
+    clearInterval(this.timer);
+    this.sound.end(result === 'win');
+    $('result-title').textContent = { win: '🏆 THẮNG', lose: 'THUA', draw: 'HÒA' }[result];
+    $('result-text').textContent = text;
+    this.renderClocks();
+    setTimeout(() => { $('result-modal').hidden = false; }, 500);
+  }
+
+  render() {
+    const g = this.dynamic; g.replaceChildren();
+    const e = this.engine;
+    if (this.last) {
+      el('circle', { cx: px(this.last.from[1]), cy: py(this.last.from[0]), r: 5, class: 'last-from' }, g);
+    }
+    if (e.isInCheck(e.turn)) {
+      const k = e.findKing(e.turn);
+      if (k) el('circle', { cx: px(k[1]), cy: py(k[0]), r: 19, class: 'king-check' }, g);
+    }
+    for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) {
+      const p = e.at(r, c); if (!p) continue;
+      const red = colorOf(p) === RED;
+      const grp = el('g', { class: 'piece' + (this.selected && this.selected[0] === r && this.selected[1] === c ? ' selected' : '') }, g);
+      const x = px(c), y = py(r);
+      el('circle', { cx: x + 1.5, cy: y + 3, r: 18, class: 'piece-shadow' }, grp);
+      el('circle', { cx: x, cy: y, r: 18, class: 'piece-body' }, grp);
+      el('circle', { cx: x, cy: y, r: 16, class: 'piece-ring' }, grp);
+      el('circle', { cx: x, cy: y, r: 13.5, class: 'piece-ring inner' }, grp);
+      const t = el('text', { x, y: y + 1, class: 'piece-text ' + (red ? 'red' : 'black') }, grp);
+      t.textContent = CHARS[p.toUpperCase()][red ? 0 : 1];
+      if (this.last && this.last.to[0] === r && this.last.to[1] === c) el('circle', { cx: x, cy: y, r: 20.5, class: 'last-glow' }, g);
+    }
+    for (const [r, c] of this.moves) {
+      if (e.at(r, c)) el('circle', { cx: px(c), cy: py(r), r: 21, class: 'hint-capture' }, g);
+      else el('circle', { cx: px(c), cy: py(r), r: 6, class: 'hint-dot' }, g);
+    }
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => { window.app = new App(); });
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
