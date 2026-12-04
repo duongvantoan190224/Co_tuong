@@ -15,55 +15,55 @@
       <feGaussianBlur stdDeviation="6"/>
     </filter>
     <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#4b4538" stop-opacity="0.9"/>
-      <stop offset="40%" stop-color="#5a5242" stop-opacity="0.85"/>
-      <stop offset="70%" stop-color="#6b6150" stop-opacity="0.7"/>
-      <stop offset="100%" stop-color="#8c826e" stop-opacity="0.5"/>
+      <stop offset="0%" stop-color="#eef2f1"/>
+      <stop offset="40%" stop-color="#dde5e4"/>
+      <stop offset="70%" stop-color="#d5ddda"/>
+      <stop offset="100%" stop-color="#edf0eb"/>
     </linearGradient>
     <linearGradient id="mFar1" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#3a352a" stop-opacity="0.5"/>
-      <stop offset="100%" stop-color="#28241c" stop-opacity="0.9"/>
+      <stop offset="0%" stop-color="#a8b7b8"/>
+      <stop offset="100%" stop-color="#c5d0ce"/>
     </linearGradient>
     <radialGradient id="warm1" cx="0.5" cy="0.4" r="0.7">
-      <stop offset="0%" stop-color="#b7a98b" stop-opacity="0.3"/>
-      <stop offset="100%" stop-color="#8c826e" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#f8faf6" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#f8faf6" stop-opacity="0"/>
     </radialGradient>
   </defs>
 
   <rect width="1080" height="1920" fill="url(#sky1)"/>
-  <ellipse cx="540" cy="580" rx="600" ry="280" fill="#8c826e" opacity="0.16" filter="url(#mistSoft1)"/>
-  <ellipse cx="300" cy="900" rx="500" ry="200" fill="#b7a98b" opacity="0.1" filter="url(#mist1)"/>
+  <ellipse cx="540" cy="580" rx="600" ry="280" fill="#fff" opacity="0.28" filter="url(#mistSoft1)"/>
+  <ellipse cx="300" cy="900" rx="500" ry="200" fill="#f8faf7" opacity="0.25" filter="url(#mist1)"/>
 
   <!-- Núi xa -->
-  <path d="M-100 1250 Q120 980 300 1050 Q480 1120 600 980 Q780 820 940 980 Q1100 1140 1200 1080 L1200 1920 L-100 1920 Z"
-        fill="url(#mFar1)" opacity="0.6" filter="url(#rockBlur1)"/>
+  <path d="M-100 1190 Q100 920 280 1010 Q420 1080 570 870 Q730 680 900 930 Q1080 1090 1200 990 L1200 1920 L-100 1920 Z"
+        fill="url(#mFar1)" opacity="0.72" filter="url(#rockBlur1)"/>
 
   <!-- Núi trung cảnh -->
   <path d="M-150 1240 Q80 980 280 1060 Q450 1120 580 980 Q750 820 920 1010 Q1080 1160 1180 1100 L1180 1920 L-150 1920 Z"
-        fill="#b29a70" opacity="0.94"/>
+        fill="#a5b3b0" opacity="0.78"/>
 
   <!-- Núi gần -->
   <path d="M-180 1450 Q100 1190 300 1270 Q520 1380 700 1230 Q900 1070 1200 1250 L1200 1920 L-180 1920 Z"
-        fill="#8f7146" opacity="0.98"/>
+        fill="#849994" opacity="0.72"/>
 
   <!-- Cành tùng xa -->
-  <g opacity="0.4" stroke="#6b6150" stroke-width="2.5" fill="none" filter="url(#mist1)">
+  <g opacity="0.35" stroke="#667e79" stroke-width="2.5" fill="none" filter="url(#mist1)">
     <path d="M880 1350 Q920 1300 980 1280 M920 1310 Q960 1270 1010 1270 M860 1380 Q900 1340 940 1330"/>
     <path d="M150 1480 Q200 1440 250 1440 M180 1500 Q230 1460 280 1470"/>
   </g>
 
   <!-- Ghềnh đá mờ -->
-  <ellipse cx="200" cy="1520" rx="90" ry="30" fill="#3a352a" opacity="0.35" filter="url(#rockBlur1)"/>
-  <ellipse cx="900" cy="1680" rx="140" ry="40" fill="#3a352a" opacity="0.3" filter="url(#rockBlur1)"/>
+  <ellipse cx="200" cy="1520" rx="90" ry="30" fill="#718680" opacity="0.25" filter="url(#rockBlur1)"/>
+  <ellipse cx="900" cy="1680" rx="140" ry="40" fill="#718680" opacity="0.22" filter="url(#rockBlur1)"/>
 
   <!-- Mây mù lửng lờ -->
-  <ellipse cx="540" cy="1150" rx="450" ry="80" fill="#b7a98b" opacity="0.2" filter="url(#mistSoft1)"/>
-  <ellipse cx="200" cy="1250" rx="300" ry="50" fill="#c7b9a0" opacity="0.15" filter="url(#mist1)"/>
-  <ellipse cx="820" cy="1320" rx="350" ry="60" fill="#c7b9a0" opacity="0.15" filter="url(#mist1)"/>
+  <ellipse cx="540" cy="1150" rx="450" ry="80" fill="#f5f8f5" opacity="0.55" filter="url(#mistSoft1)"/>
+  <ellipse cx="200" cy="1250" rx="300" ry="50" fill="#f2f6f3" opacity="0.45" filter="url(#mist1)"/>
+  <ellipse cx="820" cy="1320" rx="350" ry="60" fill="#f2f6f3" opacity="0.45" filter="url(#mist1)"/>
 
   <!-- Sương ấm trung tâm -->
   <rect x="200" y="750" width="680" height="500" fill="url(#warm1)" opacity="0.5" filter="url(#mistSoft1)"/>
 
   <!-- Vân giấy -->
-  <rect width="1080" height="1920" fill="#8c826e" opacity="0.08" filter="url(#paper1)"/>
+  <rect width="1080" height="1920" fill="#eef2ef" opacity="0.06" filter="url(#paper1)"/>
 </svg>

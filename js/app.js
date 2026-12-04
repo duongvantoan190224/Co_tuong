@@ -246,7 +246,8 @@ class App {
       const red = colorOf(p) === RED;
       const grp = el('g', { class: 'piece' + (this.selected && this.selected[0] === r && this.selected[1] === c ? ' selected' : '') }, g);
       const x = px(c), y = py(r);
-      el('circle', { cx: x + 1.5, cy: y + 3, r: 18, class: 'piece-shadow' }, grp);
+      el('ellipse', { cx: x, cy: y + 2.5, rx: 20, ry: 19, class: 'piece-shadow' }, grp);
+      el('circle', { cx: x, cy: y + 2.5, r: 18, class: 'piece-side' }, grp);
       el('circle', { cx: x, cy: y, r: 18, class: 'piece-body' }, grp);
       el('circle', { cx: x, cy: y, r: 16, class: 'piece-ring' }, grp);
       el('circle', { cx: x, cy: y, r: 13.5, class: 'piece-ring inner' }, grp);
