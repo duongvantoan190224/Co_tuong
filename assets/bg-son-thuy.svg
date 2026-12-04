@@ -1,61 +1,75 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" preserveAspectRatio="xMidYMid slice">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
   <defs>
     <filter id="mist1" x="-20%" y="-20%" width="140%" height="140%">
       <feGaussianBlur stdDeviation="18"/>
     </filter>
+
     <filter id="mistSoft1" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="26"/>
     </filter>
+
     <filter id="rockBlur1" x="-10%" y="-10%" width="120%" height="120%">
-      <feGaussianBlur stdDeviation="6"/>
+      <feGaussianBlur stdDeviation="4"/>
     </filter>
-    <linearGradient id="sky1" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#eef2f1"/>
-      <stop offset="40%" stop-color="#dde5e4"/>
-      <stop offset="70%" stop-color="#d5ddda"/>
-      <stop offset="100%" stop-color="#edf0eb"/>
+
+    <linearGradient id="bgGrad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#dfe4de"/>
+      <stop offset="25%" stop-color="#e8ece6"/>
+      <stop offset="55%" stop-color="#eff1ed"/>
+      <stop offset="80%" stop-color="#e6eae4"/>
+      <stop offset="100%" stop-color="#f2f4f0"/>
     </linearGradient>
-    <linearGradient id="mFar1" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#a8b7b8"/>
-      <stop offset="100%" stop-color="#c5d0ce"/>
+
+    <linearGradient id="mtnFar1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9ca69d" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#e8ece6" stop-opacity="0"/>
     </linearGradient>
-    <radialGradient id="warm1" cx="0.5" cy="0.4" r="0.7">
-      <stop offset="0%" stop-color="#f8faf6" stop-opacity="0.7"/>
-      <stop offset="100%" stop-color="#f8faf6" stop-opacity="0"/>
-    </radialGradient>
+
+    <linearGradient id="mtnRight1" x1="25%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#69736a" stop-opacity="0.68"/>
+      <stop offset="55%" stop-color="#8b968c" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#eff1ed" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="mtnLeft1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c877d" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#eff1ed" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="lowRidge1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#788379" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#f2f4f0" stop-opacity="0.08"/>
+    </linearGradient>
   </defs>
 
-  <rect width="1080" height="1920" fill="url(#sky1)"/>
-  <ellipse cx="540" cy="580" rx="600" ry="280" fill="#fff" opacity="0.28" filter="url(#mistSoft1)"/>
-  <ellipse cx="300" cy="900" rx="500" ry="200" fill="#f8faf7" opacity="0.25" filter="url(#mist1)"/>
+  <g>
+    <rect width="1080" height="1920" fill="url(#bgGrad1)"/>
 
-  <!-- Núi xa -->
-  <path d="M-100 1190 Q100 920 280 1010 Q420 1080 570 870 Q730 680 900 930 Q1080 1090 1200 990 L1200 1920 L-100 1920 Z"
-        fill="url(#mFar1)" opacity="0.72" filter="url(#rockBlur1)"/>
+    <!-- Núi xa sương mờ phía trên -->
+    <path d="M-30,295 L120,205 L245,245 L385,155 L520,205 L690,120 L850,175 L1000,145 L1110,195 L1110,460 L-30,460 Z"
+          fill="url(#mtnFar1)" filter="url(#mist1)"/>
 
-  <!-- Núi trung cảnh -->
-  <path d="M-150 1240 Q80 980 280 1060 Q450 1120 580 980 Q750 820 920 1010 Q1080 1160 1180 1100 L1180 1920 L-150 1920 Z"
-        fill="#a5b3b0" opacity="0.78"/>
+    <!-- Vách núi trái -->
+    <path d="M-30,345 L45,275 L115,290 L195,225 L275,255 L365,215 L475,285 L550,355 L-30,395 Z"
+          fill="url(#mtnLeft1)" filter="url(#rockBlur1)"/>
 
-  <!-- Núi gần -->
-  <path d="M-180 1450 Q100 1190 300 1270 Q520 1380 700 1230 Q900 1070 1200 1250 L1200 1920 L-180 1920 Z"
-        fill="#849994" opacity="0.72"/>
+    <!-- Đỉnh núi cao phải -->
+    <path d="M410,335 L535,235 L615,200 L715,100 L790,135 L865,115 L965,195 L1045,205 L1110,245 L1110,445 L410,445 Z"
+          fill="url(#mtnRight1)" filter="url(#rockBlur1)"/>
 
-  <!-- Cành tùng xa -->
-  <g opacity="0.35" stroke="#667e79" stroke-width="2.5" fill="none" filter="url(#mist1)">
-    <path d="M880 1350 Q920 1300 980 1280 M920 1310 Q960 1270 1010 1270 M860 1380 Q900 1340 940 1330"/>
-    <path d="M150 1480 Q200 1440 250 1440 M180 1500 Q230 1460 280 1470"/>
+    <!-- Sương mờ ngang lưng núi trên -->
+    <rect x="0" y="275" width="1080" height="185" fill="#eff1ed" opacity="0.68" filter="url(#mistSoft1)"/>
+
+    <!-- Núi đồi & khe suối phía dưới -->
+    <path d="M-30,1430 L120,1380 L270,1405 L445,1360 L615,1385 L790,1325 L965,1350 L1110,1320 L1110,1920 L-30,1920 Z"
+          fill="url(#lowRidge1)" filter="url(#rockBlur1)"/>
+
+    <!-- Dải sương/suối sáng uốn lượn phía dưới -->
+    <path d="M-30,1510 C180,1485 370,1535 590,1505 C760,1480 920,1500 1110,1485 L1110,1560 C930,1585 760,1550 560,1575 C330,1600 150,1560 -30,1580 Z"
+          fill="#f4f6f2" opacity="0.78" filter="url(#mist1)"/>
+
+    <!-- Lớp đồi tiền cảnh đáy -->
+    <path d="M-30,1605 C195,1565 435,1615 680,1580 C860,1555 990,1575 1110,1565 L1110,1920 L-30,1920 Z"
+          fill="#848f85" opacity="0.34" filter="url(#rockBlur1)"/>
   </g>
-
-  <!-- Ghềnh đá mờ -->
-  <ellipse cx="200" cy="1520" rx="90" ry="30" fill="#718680" opacity="0.25" filter="url(#rockBlur1)"/>
-  <ellipse cx="900" cy="1680" rx="140" ry="40" fill="#718680" opacity="0.22" filter="url(#rockBlur1)"/>
-
-  <!-- Mây mù lửng lờ -->
-  <ellipse cx="540" cy="1150" rx="450" ry="80" fill="#f5f8f5" opacity="0.55" filter="url(#mistSoft1)"/>
-  <ellipse cx="200" cy="1250" rx="300" ry="50" fill="#f2f6f3" opacity="0.45" filter="url(#mist1)"/>
-  <ellipse cx="820" cy="1320" rx="350" ry="60" fill="#f2f6f3" opacity="0.45" filter="url(#mist1)"/>
-
-  <!-- Sương ấm trung tâm -->
-  <rect x="200" y="750" width="680" height="500" fill="url(#warm1)" opacity="0.5" filter="url(#mistSoft1)"/>
 </svg>
