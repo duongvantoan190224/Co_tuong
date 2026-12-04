@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#464034">
+  <meta name="theme-color" content="#dce5e3">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Cờ Tướng</title>
   <link rel="stylesheet" href="css/style.css">
@@ -26,7 +26,25 @@
 
     <section class="board-area">
       <div class="board-frame">
-        <svg id="board" viewBox="0 0 380 420" preserveAspectRatio="xMidYMid meet" aria-label="Bàn cờ tướng"></svg>
+        <svg id="board" viewBox="0 0 380 420" preserveAspectRatio="xMidYMid meet" aria-label="Bàn cờ tướng">
+          <defs>
+            <radialGradient id="piece-shadow">
+              <stop offset="60%" stop-color="#3d2615" stop-opacity=".3"/>
+              <stop offset="100%" stop-color="#3d2615" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="piece-side" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e6c597"/>
+              <stop offset="65%" stop-color="#b9854d"/>
+              <stop offset="100%" stop-color="#80502d"/>
+            </linearGradient>
+            <radialGradient id="piece-face" cx="35%" cy="25%" r="80%">
+              <stop offset="0%" stop-color="#fff5dc"/>
+              <stop offset="65%" stop-color="#f0d7ab"/>
+              <stop offset="90%" stop-color="#d5ad76"/>
+              <stop offset="100%" stop-color="#b4824d"/>
+            </radialGradient>
+          </defs>
+        </svg>
         <div id="check-banner" class="check-banner" hidden>CHIẾU TƯỚNG!</div>
         <div id="bubble-opp" class="bubble bubble-opp" hidden></div>
         <div id="bubble-me" class="bubble bubble-me" hidden></div>
