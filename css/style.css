@@ -7,14 +7,14 @@ body {
 }
 .game {
   position: relative; display: flex; flex-direction: column; justify-content: space-between;
-  width: 100vw; height: 100dvh; max-width: calc(100dvh * 9 / 16); max-height: 100dvh;
+  width: 100vw; height: 100dvh; max-width: calc(100dvh * 3 / 4); max-height: 100dvh;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   background-color: #e4ebe8;
   background-image: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04)), url('../assets/bg-son-thuy.svg');
   background-size: cover; background-position: center; background-repeat: no-repeat;
   overflow: hidden;
 }
-@media (min-aspect-ratio: 9/16) { .game { width: calc(100dvh * 9 / 16); box-shadow: 0 0 60px #000; border-radius: 14px; } }
+@media (min-aspect-ratio: 3/4) { .game { width: calc(100dvh * 3 / 4); box-shadow: 0 0 60px #000; border-radius: 14px; } }
 @media (max-aspect-ratio: 9/19.5) { .game { max-width: none; } }
 
 .hud { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; gap: 8px; }
