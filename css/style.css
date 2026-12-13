@@ -31,7 +31,7 @@ body {
 .ring circle { fill: none; stroke-width: 4; }
 .ring-track { stroke: transparent; }
 .ring-bar {
-  stroke: #2ecc71; stroke-linecap: round; stroke-dasharray: 169.65; stroke-dashoffset: 0;
+  stroke: #7bed9f; stroke-linecap: round; stroke-dasharray: 169.65; stroke-dashoffset: 0;
   transition: stroke-dashoffset 1s linear, stroke .8s ease;
 }
 .ring[data-state="warn"] .ring-bar { stroke: #f39c12; }
