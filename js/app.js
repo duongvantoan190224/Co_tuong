@@ -8,6 +8,8 @@ const CHARS = {
   K: ['帥', '將'], A: ['仕', '士'], B: ['相', '象'], R: ['俥', '車'], N: ['傌', '馬'], C: ['炮', '包'], P: ['兵', '卒'],
 };
 const TIME_LIMIT = 15 * 60;
+const MOVE_LIMIT = 15;
+const MOVE_WARN = 4;
 const PLAYER = RED; // local player plays Red (bottom)
 const QUICK_CHATS = ['Chào bạn, chúc chơi vui!', 'Nước đi hay đấy!', 'Cho tôi suy nghĩ chút nhé', 'Chơi lại ván nữa nhé?', 'Cảm ơn bạn!'];
 const EMOJIS = ['😀', '😎', '😅', '😭', '😡', '👍', '👏', '🤝'];
@@ -141,6 +143,7 @@ class App {
     this.adapter.start({ level: this.level });
     this.selected = null; this.moves = []; this.last = null; this.over = false; this.thinking = false;
     this.time = { [RED]: TIME_LIMIT, [BLACK]: TIME_LIMIT };
+    this.moveTime = MOVE_LIMIT;
     $('check-banner').hidden = true;
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 1000);
@@ -150,10 +153,10 @@ class App {
   tick() {
     if (this.over) return;
     const t = this.engine.turn;
-    this.time[t]--;
+    this.time[t]--; this.moveTime--;
     this.renderClocks();
     this.adapter.syncTimer({ red: this.time[RED], black: this.time[BLACK] });
-    if (this.time[t] <= 0) {
+    if (this.time[t] <= 0 || this.moveTime <= 0) {
       this.endGame(t === PLAYER ? 'lose' : 'win', t === PLAYER ? 'Bạn đã hết giờ.' : 'Đối thủ đã hết giờ.');
     }
   }
@@ -161,8 +164,12 @@ class App {
   renderClocks() {
     const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
     for (const [c, id] of [[RED, 'clock-r'], [BLACK, 'clock-b']]) {
-      const e = $(id); e.textContent = fmt(this.time[c]);
-      e.classList.toggle('active', !this.over && this.engine.turn === c);
+      const e = $(id);
+      const turn = !this.over && this.engine.turn === c;
+      const warn = turn && this.moveTime <= MOVE_WARN && this.moveTime > 0;
+      e.textContent = warn ? String(this.moveTime) : fmt(this.time[c]);
+      e.classList.toggle('countdown', warn);
+      e.classList.toggle('active', turn);
       e.classList.toggle('low', this.time[c] <= 30);
       const av = $(c === RED ? 'avatar-r' : 'avatar-b');
       const on = !this.over && this.engine.turn === c;
@@ -170,7 +177,7 @@ class App {
       const ring = $(c === RED ? 'ring-r' : 'ring-b');
       ring.classList.toggle('on', on);
       if (on) {
-        const left = Math.max(0, Math.min(1, this.time[c] / TIME_LIMIT));
+        const left = Math.max(0, Math.min(1, this.moveTime / MOVE_LIMIT));
         const bar = ring.querySelector('.ring-bar');
         bar.style.strokeDashoffset = (RING_C * (1 - left)).toFixed(2);
         ring.dataset.state = left > 0.5 ? 'ok' : left >= 0.2 ? 'warn' : 'danger';
@@ -220,6 +227,7 @@ class App {
 
   afterMove(rec) {
     this.last = rec;
+    this.moveTime = MOVE_LIMIT;
     const st = this.engine.getStatus();
     $('check-banner').hidden = st.state !== 'check';
     if (st.state === 'check') { this.sound.check(); setTimeout(() => { $('check-banner').hidden = true; }, 1400); }

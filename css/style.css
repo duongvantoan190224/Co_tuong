@@ -52,6 +52,7 @@ body {
   background: #0f0d0b; color: #a99a82; border: 1px solid #3a3228; text-align: center;
 }
 .clock.active { color: #1b1208; background: linear-gradient(#ffd77a, #e0a53a); border-color: #ffe9b0; font-weight: 700; box-shadow: 0 0 10px rgba(255,200,90,.5); }
+.clock.countdown { color: #fff; background: #b3261e; border-color: #ff8a80; font-weight: 700; animation: ring-pulse .8s ease-in-out infinite; }
 .clock.low { color: #fff; background: #b3261e; border-color: #ff8a80; }
 .watchers { background: rgba(0,0,0,.35); border: 1px solid #6e3f1d; color: #f3e3c3; border-radius: 16px; padding: 6px 12px; font-size: 14px; }
 
