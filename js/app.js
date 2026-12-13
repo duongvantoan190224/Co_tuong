@@ -246,11 +246,12 @@ class App {
       const red = colorOf(p) === RED;
       const grp = el('g', { class: 'piece' + (this.selected && this.selected[0] === r && this.selected[1] === c ? ' selected' : '') }, g);
       const x = px(c), y = py(r);
-      el('ellipse', { cx: x, cy: y + 2.5, rx: 20, ry: 19, class: 'piece-shadow' }, grp);
-      el('circle', { cx: x, cy: y + 2.5, r: 18, class: 'piece-side' }, grp);
-      el('circle', { cx: x, cy: y, r: 18, class: 'piece-body' }, grp);
+      el('ellipse', { cx: x + 1, cy: y + 6, rx: 21, ry: 17, class: 'piece-shadow' }, grp);
+      el('circle', { cx: x, cy: y + 4, r: 18.5, class: 'piece-side' }, grp);
+      el('circle', { cx: x, cy: y, r: 18.5, class: 'piece-body' }, grp);
       el('circle', { cx: x, cy: y, r: 16, class: 'piece-ring' }, grp);
-      el('circle', { cx: x, cy: y, r: 13.5, class: 'piece-ring inner' }, grp);
+      el('circle', { cx: x, cy: y, r: 13.8, class: 'piece-ring inner' }, grp);
+      el('ellipse', { cx: x - 3, cy: y - 8, rx: 11, ry: 6.5, class: 'piece-gloss' }, grp);
       const t = el('text', { x, y: y + 1, class: 'piece-text ' + (red ? 'red' : 'black') }, grp);
       t.textContent = CHARS[p.toUpperCase()][red ? 0 : 1];
       if (this.last && this.last.to[0] === r && this.last.to[1] === c) el('circle', { cx: x, cy: y, r: 20.5, class: 'last-glow' }, g);
