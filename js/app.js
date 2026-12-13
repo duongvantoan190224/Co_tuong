@@ -162,7 +162,14 @@ class App {
       const e = $(id); e.textContent = fmt(this.time[c]);
       e.classList.toggle('active', !this.over && this.engine.turn === c);
       e.classList.toggle('low', this.time[c] <= 30);
-      $(c === RED ? 'avatar-r' : 'avatar-b').classList.toggle('active', !this.over && this.engine.turn === c);
+      const av = $(c === RED ? 'avatar-r' : 'avatar-b');
+      const on = !this.over && this.engine.turn === c;
+      av.classList.toggle('active', on);
+      if (on) {
+        const left = Math.max(0, Math.min(1, this.time[c] / TIME_LIMIT));
+        av.style.setProperty('--p', `${(left * 100).toFixed(1)}%`);
+        av.style.setProperty('--h', Math.round(left * 200)); // light blue -> red as time runs out
+      }
     }
   }
 
