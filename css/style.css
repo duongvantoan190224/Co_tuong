@@ -26,12 +26,17 @@ body {
   box-shadow: 0 0 0 1px #6e3f1d, 0 3px 6px rgba(0,0,0,.6);
 }
 .avatar { position: relative; isolation: isolate; }
-.avatar.active { border-color: hsl(var(--h, 200) 90% 80%); }
-.avatar.active::before {
-  content: ""; position: absolute; inset: 0; border-radius: 50%; z-index: 1; pointer-events: none;
-  background: conic-gradient(from 0deg, hsl(var(--h, 200) 90% 75% / .6) var(--p, 100%), hsl(200 90% 85% / .3) 0);
-  box-shadow: 0 0 10px hsl(var(--h, 200) 90% 70%);
+.ring { position: absolute; left: -3px; top: -3px; width: 60px; height: 60px; transform: rotate(-90deg); pointer-events: none; z-index: 2; display: none; overflow: visible; }
+.ring.on { display: block; }
+.ring circle { fill: none; stroke-width: 4; }
+.ring-track { stroke: rgba(255,255,255,.08); }
+.ring-bar {
+  stroke: #2ecc71; stroke-linecap: round; stroke-dasharray: 169.65; stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1s linear, stroke .8s ease; filter: drop-shadow(0 0 4px currentColor); color: #2ecc71;
 }
+.ring[data-state="warn"] .ring-bar { stroke: #f39c12; color: #f39c12; }
+.ring[data-state="danger"] .ring-bar { stroke: #e74c3c; color: #e74c3c; animation: ring-pulse .8s ease-in-out infinite; }
+@keyframes ring-pulse { 50% { opacity: .45; } }
 .rank { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1; white-space: nowrap; }
 .rank-badge { font-size: 10px; font-weight: 700; background: linear-gradient(#d9a24a, #a06a22); color: #2a1a08; padding: 1px 6px; border-radius: 8px; border: 1px solid #5a3a12; }
 .stars { font-size: 9px; color: #ffd24a; letter-spacing: 1px; text-shadow: 0 1px 1px #000; margin-top: 1px; }
