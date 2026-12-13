@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#dce5e3">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Cờ Tướng</title>
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
   <main id="game" class="game">
@@ -29,21 +29,42 @@
         <svg id="board" viewBox="0 0 380 420" preserveAspectRatio="none" aria-label="Bàn cờ tướng">
           <defs>
             <radialGradient id="piece-shadow">
-              <stop offset="60%" stop-color="#3d2615" stop-opacity=".3"/>
-              <stop offset="100%" stop-color="#3d2615" stop-opacity="0"/>
+              <stop offset="0%" stop-color="#1c0f05" stop-opacity=".55"/>
+              <stop offset="70%" stop-color="#1c0f05" stop-opacity=".28"/>
+              <stop offset="100%" stop-color="#1c0f05" stop-opacity="0"/>
             </radialGradient>
             <linearGradient id="piece-side" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#e6c597"/>
-              <stop offset="65%" stop-color="#b9854d"/>
-              <stop offset="100%" stop-color="#80502d"/>
+              <stop offset="0%" stop-color="#d9b684"/>
+              <stop offset="45%" stop-color="#a8733d"/>
+              <stop offset="100%" stop-color="#5e3419"/>
             </linearGradient>
-            <radialGradient id="piece-face" cx="35%" cy="25%" r="80%">
-              <stop offset="0%" stop-color="#fff5dc"/>
-              <stop offset="65%" stop-color="#f0d7ab"/>
-              <stop offset="90%" stop-color="#d5ad76"/>
-              <stop offset="100%" stop-color="#b4824d"/>
+            <radialGradient id="piece-face" cx="34%" cy="26%" r="85%">
+              <stop offset="0%" stop-color="#fffaf0"/>
+              <stop offset="45%" stop-color="#f7e3bc"/>
+              <stop offset="85%" stop-color="#e0b97f"/>
+              <stop offset="100%" stop-color="#c39458"/>
+            </radialGradient>
+            <radialGradient id="piece-gloss" cx="35%" cy="22%" r="55%">
+              <stop offset="0%" stop-color="#fff" stop-opacity=".75"/>
+              <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f0cc98"/>
+              <stop offset="50%" stop-color="#e1ae72"/>
+              <stop offset="100%" stop-color="#cf9658"/>
+            </linearGradient>
+            <pattern id="grain" width="380" height="14" patternUnits="userSpaceOnUse">
+              <path d="M0 3 Q95 0 190 3 T380 3" stroke="#8a5424" stroke-opacity=".13" stroke-width="1" fill="none"/>
+              <path d="M0 9 Q95 12 190 9 T380 9" stroke="#fff3d6" stroke-opacity=".18" stroke-width="1" fill="none"/>
+            </pattern>
+            <radialGradient id="board-vignette" cx="50%" cy="50%" r="75%">
+              <stop offset="60%" stop-color="#5a3010" stop-opacity="0"/>
+              <stop offset="100%" stop-color="#5a3010" stop-opacity=".35"/>
             </radialGradient>
           </defs>
+          <rect width="380" height="420" fill="url(#wood)"/>
+          <rect width="380" height="420" fill="url(#grain)"/>
+          <rect width="380" height="420" fill="url(#board-vignette)"/>
         </svg>
         <div id="check-banner" class="check-banner" hidden>CHIẾU TƯỚNG!</div>
         <div id="bubble-opp" class="bubble bubble-opp" hidden></div>
