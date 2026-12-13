@@ -23,6 +23,8 @@ function el(name, attrs = {}, parent) {
 }
 
 // ---------- Sound (Web Audio, synthesized) ----------
+const RING_C = 2 * Math.PI * 27;
+
 class Sound {
   constructor() { this.ctx = null; this.enabled = true; }
   _ctx() {
@@ -165,10 +167,13 @@ class App {
       const av = $(c === RED ? 'avatar-r' : 'avatar-b');
       const on = !this.over && this.engine.turn === c;
       av.classList.toggle('active', on);
+      const ring = $(c === RED ? 'ring-r' : 'ring-b');
+      ring.classList.toggle('on', on);
       if (on) {
         const left = Math.max(0, Math.min(1, this.time[c] / TIME_LIMIT));
-        av.style.setProperty('--p', `${(left * 100).toFixed(1)}%`);
-        av.style.setProperty('--h', Math.round(left * 200)); // light blue -> red as time runs out
+        const bar = ring.querySelector('.ring-bar');
+        bar.style.strokeDashoffset = (RING_C * (1 - left)).toFixed(2);
+        ring.dataset.state = left > 0.5 ? 'ok' : left >= 0.2 ? 'warn' : 'danger';
       }
     }
   }
