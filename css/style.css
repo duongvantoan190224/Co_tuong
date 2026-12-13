@@ -25,6 +25,15 @@ body {
   background: radial-gradient(circle at 35% 30%, #5a4a3a, #2b231c); border: 3px solid #c8923c;
   box-shadow: 0 0 0 1px #6e3f1d, 0 3px 6px rgba(0,0,0,.6);
 }
+.avatar { position: relative; isolation: isolate; }
+.avatar.active { border-color: #bfe9ff; }
+.avatar.active::before {
+  content: ""; position: absolute; inset: -8px; border-radius: 50%; z-index: -1;
+  background: conic-gradient(#e6f7ff, #8fd3ff, #4db8f0, #8fd3ff, #e6f7ff);
+  -webkit-mask: radial-gradient(circle, transparent 63%, #000 65%); mask: radial-gradient(circle, transparent 63%, #000 65%);
+  filter: drop-shadow(0 0 5px #8fd3ff); animation: ring-spin 1.2s linear infinite;
+}
+@keyframes ring-spin { to { transform: rotate(360deg); } }
 .rank { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; line-height: 1; white-space: nowrap; }
 .rank-badge { font-size: 10px; font-weight: 700; background: linear-gradient(#d9a24a, #a06a22); color: #2a1a08; padding: 1px 6px; border-radius: 8px; border: 1px solid #5a3a12; }
 .stars { font-size: 9px; color: #ffd24a; letter-spacing: 1px; text-shadow: 0 1px 1px #000; margin-top: 1px; }

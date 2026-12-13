@@ -162,6 +162,7 @@ class App {
       const e = $(id); e.textContent = fmt(this.time[c]);
       e.classList.toggle('active', !this.over && this.engine.turn === c);
       e.classList.toggle('low', this.time[c] <= 30);
+      $(c === RED ? 'avatar-r' : 'avatar-b').classList.toggle('active', !this.over && this.engine.turn === c);
     }
   }
 
