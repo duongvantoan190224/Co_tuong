@@ -1,6 +1,7 @@
 import { BoardEngine, RED, BLACK, colorOf } from './engine.js';
 import { LocalBotAdapter } from './adapter.js';
 import { LEVELS } from './ai.js';
+import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
   equalTo, get, getDatabase, onChildAdded, onDisconnect, onValue, orderByChild, push, query,
@@ -21,7 +22,9 @@ const firebaseConfig = {
   appId: 'YOUR_APP_ID',
 };
 const firebaseConfigured = !Object.values(firebaseConfig).some((value) => value.includes('YOUR_'));
-const database = firebaseConfigured ? getDatabase(initializeApp(firebaseConfig)) : null;
+const firebaseApp = firebaseConfigured ? initializeApp(firebaseConfig) : null;
+const auth = firebaseApp ? getAuth(firebaseApp) : null;
+const database = firebaseApp ? getDatabase(firebaseApp) : null;
 const CHARS = {
   K: ['帥', '將'], A: ['仕', '士'], B: ['相', '象'], R: ['俥', '車'], N: ['傌', '馬'], C: ['炮', '包'], P: ['兵', '卒'],
 };
@@ -87,7 +90,7 @@ class App {
     this.adapter = new LocalBotAdapter('medium');
     this.sound = new Sound();
     this.level = 'medium';
-    this.playerId = this.getPlayerId();
+    this.playerId = newPlayerId();
     this.playerColor = RED;
     this.match = null;
     this.roomData = null;
@@ -250,12 +253,10 @@ class App {
     input.focus();
   }
 
-  getPlayerId() {
-    try {
-      let id = localStorage.getItem('xiangqi-player-id');
-      if (!id) { id = newPlayerId(); localStorage.setItem('xiangqi-player-id', id); }
-      return id;
-    } catch { return newPlayerId(); }
+  async authenticate() {
+    if (!auth) throw new Error('Hãy điền cấu hình Firebase ở đầu file js/app.js để bật đấu trực tuyến.');
+    if (!auth.currentUser) await signInAnonymously(auth);
+    this.playerId = auth.currentUser.uid;
   }
 
   roomRef(roomId) { return ref(database, `rooms/${roomId}`); }
@@ -267,6 +268,7 @@ class App {
     }
     status.textContent = 'Đang tạo phòng...';
     try {
+      await this.authenticate();
       let roomId, committed = false;
       for (let attempt = 0; attempt < 5 && !committed; attempt++) {
         roomId = newRoomCode();
@@ -301,6 +303,7 @@ class App {
     if (!roomId) { status.textContent = 'Vui lòng nhập mã phòng.'; return; }
     status.textContent = 'Đang kiểm tra phòng...';
     try {
+      await this.authenticate();
       const joined = await this.claimBlackSeat(roomId);
       if (!joined) { status.textContent = 'Phòng không tồn tại hoặc đã đầy!'; return; }
       this.match = { roomId, color: BLACK, isOwner: false, isPublic: false, started: false };
@@ -329,6 +332,7 @@ class App {
     }
     status.textContent = 'Đang tìm đối thủ...';
     try {
+      await this.authenticate();
       const snapshot = await get(query(ref(database, 'rooms'), orderByChild('status'), equalTo('waiting')));
       const waiting = snapshot.val();
       for (const [roomId, room] of Object.entries(waiting || {})) {
@@ -427,7 +431,6 @@ class App {
   }
 
   updatePlayerLabels(room) {
-    const red = room.players?.red;
     const black = room.players?.black;
     $('me-name').textContent = room.players?.[roomSide(this.match.color)]?.name || 'Bạn';
     $('opp-name').textContent = room.players?.[roomSide(opposite(this.match.color))]?.name || (black ? 'Đối thủ' : 'Đang chờ');
@@ -518,7 +521,7 @@ class App {
       } else if (isOwner) {
         await remove(this.roomRef(roomId));
       } else {
-        await set(ref(database, `rooms/${roomId}/players/${color}/online`), false);
+        await set(ref(database, `rooms/${roomId}/players/${roomSide(color)}/online`), false);
       }
     } catch {}
     this.resetOnlineMatch();
