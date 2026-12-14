@@ -22,7 +22,7 @@ body {
 .avatar-wrap { position: relative; padding-bottom: 22px; }
 @property --turn-elapsed {
   syntax: "<angle>";
-  inherits: false;
+  inherits: true;
   initial-value: 0deg;
 }
 .avatar {
