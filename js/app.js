@@ -13,13 +13,14 @@ const CELL = 40, MX = 30, MY = 30;
 // Replace these values with the Firebase web app settings from Firebase Console.
 // Enable Realtime Database and configure its URL before deploying to GitHub Pages.
 const firebaseConfig = {
-  apiKey: 'YOUR_API_KEY',
-  authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
-  databaseURL: 'https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com',
-  projectId: 'YOUR_PROJECT_ID',
-  storageBucket: 'YOUR_PROJECT_ID.appspot.com',
-  messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-  appId: 'YOUR_APP_ID',
+  apiKey: "AIzaSyDJCAjRhqwSMLKx5pBDwxqahsJ248epxWw",
+  authDomain: "cotuong-cc6be.firebaseapp.com",
+  databaseURL: "https://cotuong-cc6be-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "cotuong-cc6be",
+  storageBucket: "cotuong-cc6be.firebasestorage.app",
+  messagingSenderId: "899019111092",
+  appId: "1:899019111092:web:c44cf8596ad8c612ab35e1",
+  measurementId: "G-G0WK82VEVD"
 };
 const firebaseConfigured = !Object.values(firebaseConfig).some((value) => value.includes('YOUR_'));
 const firebaseApp = firebaseConfigured ? initializeApp(firebaseConfig) : null;
