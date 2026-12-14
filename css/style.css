@@ -23,17 +23,16 @@ body {
   position: relative; z-index: 1; width: 100%; height: 100%; min-height: 0;
   display: flex; flex-direction: column; justify-content: space-between;
   padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
-  color: #f5e3bf;
+  color: #f5e3bf; background: linear-gradient(180deg, #2c241d 0%, #1a1512 100%);
 }
 .lobby-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lobby-profile { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .lobby-avatar {
-  flex: 0 0 auto; width: 58px; height: 58px; display: grid; place-items: center; overflow: hidden;
-  border: 3px solid transparent; border-radius: 50%;
-  background: linear-gradient(#382719, #241910) padding-box, linear-gradient(145deg, #fff0b0, #c58b3d 46%, #70451e 75%, #e0ad54) border-box;
-  box-shadow: 0 0 0 2px #51351b, 0 4px 8px #0009, inset 0 0 8px #f4d18455;
+  position: relative; flex: 0 0 56px; width: 56px; height: 56px; overflow: hidden;
+  border-radius: 50%; background: #382719;
+  box-shadow: 0 0 0 3px #c58b3d, 0 0 0 5px #51351b, 0 4px 8px #0009;
 }
-.lobby-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.lobby-avatar img { position: absolute; inset: 0; display: block; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
 .lobby-player-info { min-width: 0; text-shadow: 0 2px 3px #24170d; }
 .lobby-name { font: 700 16px "KaiTi", "STKaiti", serif; letter-spacing: 1px; }
 .lobby-rank { margin-top: 2px; color: #e8d2a7; font-size: 11px; }
@@ -41,8 +40,9 @@ body {
 .lobby-currency { margin-top: 3px; color: #ffe2a0; font-size: 11px; }
 .lobby-currency span { color: #ffd454; }
 .quest-card {
+  -webkit-appearance: none; appearance: none;
   display: flex; align-items: center; gap: 6px; max-width: 46%; min-height: 48px; padding: 6px 8px;
-  border: 1px solid #d5a657; border-radius: 9px; color: #f6e5c4; text-align: left;
+  border: 1px solid #d5a657; border-radius: 9px; color: #f6e5c4; text-align: left; font: inherit; cursor: pointer;
   background: linear-gradient(145deg, #63462d, #302116 68%, #4f321c);
   box-shadow: inset 0 1px #fff3ca55, 0 3px 6px #0008;
 }
@@ -53,54 +53,40 @@ body {
 .quest-arrow { color: #e6bd70; font-size: 20px; }
 .lobby-main { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 0; }
 .lobby-title { display: flex; align-items: center; justify-content: center; gap: 11px; margin: 0 0 clamp(24px, 7vh, 58px); text-align: center; }
-.lobby-title small { color: #6a4b2b; font: 600 12px "KaiTi", "STKaiti", serif; letter-spacing: 3px; text-shadow: 0 1px #fff8e9; }
-.lobby-title h1 { margin: 3px 0 0; color: #4a2d18; font: 700 clamp(21px, 6vw, 29px) "KaiTi", "STKaiti", serif; letter-spacing: 3px; text-shadow: 0 1px #fff1d2, 0 2px 2px #8d6a4155; }
-.title-rule { width: clamp(22px, 8vw, 55px); height: 1px; background: linear-gradient(90deg, transparent, #9a6d36, transparent); }
-.mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 3vw, 22px); width: 100%; max-width: 410px; }
+.lobby-title small { color: #dec18b; font: 600 12px "KaiTi", "STKaiti", serif; letter-spacing: 3px; text-shadow: 0 1px #100c09; }
+.lobby-title h1 { margin: 3px 0 0; color: #f2d38c; font: 700 clamp(21px, 6vw, 29px) "KaiTi", "STKaiti", serif; letter-spacing: 3px; text-shadow: 0 1px #20160d, 0 2px 5px #000; }
+.title-rule { width: clamp(22px, 8vw, 55px); height: 1px; background: linear-gradient(90deg, transparent, #d4af37, transparent); }
+.mode-grid { display: flex; justify-content: center; gap: 16px; width: 100%; }
 .mode-choice {
-  min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 2px 10px;
-  border: 0; background: transparent; color: #4a2d18; cursor: pointer; text-align: center;
-  transition: transform .2s ease, filter .2s ease;
+  -webkit-appearance: none; appearance: none;
+  flex: 0 1 150px; width: min(150px, calc((100% - 16px) / 2)); height: 190px; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 5px;
+  border: 2px solid #d4af37; border-radius: 16px; color: #f5e3bf; cursor: pointer; text-align: center; font: inherit;
+  background: linear-gradient(145deg, #63462d 0%, #382719 55%, #2a1c13 100%);
+  box-shadow: inset 0 1px #fff2c655, inset 0 -3px #120d09, 0 3px 0 #6b481f, 0 8px 14px #0009;
+  transition: transform .2s ease, filter .2s ease, box-shadow .2s ease;
 }
-.mode-choice:hover, .mode-choice:focus-visible { transform: translateY(-4px) scale(1.035); filter: brightness(1.12); }
+.mode-choice:hover, .mode-choice:focus-visible { transform: translateY(-4px); filter: brightness(1.12); box-shadow: inset 0 1px #fff2c655, inset 0 -3px #120d09, 0 4px 0 #8b6429, 0 12px 18px #000b; }
 .mode-choice:active { transform: scale(.97); }
 .mode-emblem {
-  position: relative; isolation: isolate; display: grid; place-items: center; width: min(39vw, 178px); aspect-ratio: 1;
-  border: 2px solid #71451f; border-radius: 50%;
-  background: radial-gradient(circle at 50% 40%, #d7c49c 0 36%, #87613b 38%, #452b19 61%, #23170f 73%);
-  box-shadow: 0 0 0 3px #d5aa5d, 0 0 0 5px #64411f, inset 0 0 0 3px #f7d88e88,
-    inset 0 0 18px #120b07, 0 10px 18px #17100c88, 0 0 20px #f3cb7977;
-  transition: box-shadow .22s ease;
+  position: relative; display: grid; place-items: center; flex: 0 0 72px; width: 72px; height: 72px;
+  border: 1px solid #b18552; border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #fffaf0, #f7e3bc 45%, #d9ae6f 80%, #a87a3e);
+  box-shadow: inset 0 0 0 3px #f9e3b8, inset 0 0 0 5px #b18552, 0 4px 0 #442a16, 0 7px 8px #0008;
 }
-.mode-choice:hover .mode-emblem, .mode-choice:focus-visible .mode-emblem {
-  box-shadow: 0 0 0 3px #ffe4a0, 0 0 0 5px #9a6126, inset 0 0 0 3px #fff2bd,
-    inset 0 0 18px #120b07, 0 10px 20px #17100c99, 0 0 32px #ffdb7c;
-}
-.mode-pvp .mode-emblem { border-color: #76271e; box-shadow: 0 0 0 3px #d5aa5d, 0 0 0 5px #76271e, inset 0 0 0 3px #f7d88e88, inset 0 0 18px #120b07, 0 10px 18px #17100c88, 0 0 20px #d5533a66; }
-.emblem-mountain { position: absolute; z-index: -1; left: 13%; right: 13%; bottom: 15%; height: 43%; opacity: .8; background: linear-gradient(145deg, #e1d1ac, #806448 60%, #3b2a1c); clip-path: polygon(0 100%, 28% 23%, 41% 52%, 66% 0, 100% 100%); }
-.emblem-piece {
-  position: absolute; top: 28%; width: 35%; aspect-ratio: 1; display: grid; place-items: center;
-  border: 2px solid #815d32; border-radius: 50%; color: #7d1710; font: 900 clamp(28px, 9vw, 42px) "KaiTi", "STKaiti", serif;
-  background: radial-gradient(circle at 35% 25%, #fff8e4, #d6b77e 63%, #8e6537);
-  box-shadow: 0 4px 0 #442a16, 0 7px 8px #17100c99, inset 0 0 0 2px #f7e6bd;
-  text-shadow: 0 1px #fff4d9;
-}
-.piece-red { left: 17%; transform: rotate(-12deg); }
-.piece-black { right: 17%; top: 38%; color: #241d16; transform: rotate(12deg); }
-.emblem-cloud { position: absolute; top: 10%; color: #f4d58e; font-size: 22px; text-shadow: 0 0 8px #ffdc7f; }
-.cloud-one { left: 14%; }
-.emblem-spark { position: absolute; right: 13%; top: 14%; color: #fff0ad; font-size: 23px; text-shadow: 0 0 9px #ffd65b, 0 0 18px #ff9a42; }
-.mode-pvp .emblem-spark { color: #ffd5a1; text-shadow: 0 0 8px #ff472f, 0 0 15px #f7a43a; }
-.mode-name { display: block; margin-top: 19px; color: #4a2d18; font: 700 clamp(16px, 4.5vw, 21px) "KaiTi", "STKaiti", serif; text-shadow: 0 1px #fff5d9, 0 2px 2px #8d6a4155; white-space: nowrap; }
-.mode-description { margin-top: 4px; color: #694b2d; font-size: 11px; text-shadow: 0 1px #fff8e9; }
+.emblem-piece { display: grid; place-items: center; width: 56px; height: 56px; border: 1px solid #6b4120; border-radius: 50%; color: #15110d; font: 900 34px "KaiTi", "STKaiti", "Noto Serif TC", serif; text-shadow: 0 1px #fff4d9; }
+.mode-boss .emblem-piece { color: #15110d; }
+.mode-pvp .emblem-piece { color: #b3160c; }
+.mode-name { display: block; margin-top: 14px; color: #f2d38c; font: 700 clamp(15px, 4vw, 18px) "KaiTi", "STKaiti", serif; text-shadow: 0 2px 3px #120b07; white-space: nowrap; }
+.mode-description { margin-top: 4px; color: #e1d1b3; font-size: 11px; text-shadow: 0 1px #120b07; }
 .lobby-toolbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; padding-top: 12px; }
-.lobby-tool { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: transparent; color: #4c321d; cursor: pointer; }
+.lobby-tool { -webkit-appearance: none; appearance: none; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; padding: 0; background: transparent; color: #f3e3c3; font: inherit; cursor: pointer; }
 .lobby-tool > span { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; color: #f3e3c3; font-size: 21px;
-  background: radial-gradient(circle at 35% 30%, #66513b, #2b2118) padding-box, linear-gradient(145deg, #ffe39a, #c58b3d 42%, #70451e 75%, #e0ad54) border-box;
-  border: 4px solid transparent; box-shadow: inset 0 1px 1px #fff2c6a6, inset 0 -2px 3px #000c, 0 0 0 1px #3b2711, 0 4px 0 #3c2915, 0 7px 10px #0008;
+  background: radial-gradient(circle at 35% 30%, #5a4a3a, #2b231c) padding-box, linear-gradient(145deg, #ffe39a, #c58b3d 42%, #70451e 75%, #e0ad54) border-box;
+  border: 4px solid transparent; box-shadow: inset 0 1px 1px rgba(255,242,198,.65), inset 0 -2px 3px rgba(0,0,0,.8), 0 0 0 1px #3b2711, 0 4px 0 #3c2915, 0 7px 10px rgba(0,0,0,.55);
 }
 .lobby-tool:active > span { transform: scale(.94); }
-.lobby-tool small { font-size: 10px; white-space: nowrap; text-shadow: 0 1px #fff6dc; }
+.lobby-tool small { color: #e1d1b3; font-size: 10px; white-space: nowrap; text-shadow: 0 1px #100c09; }
 .lobby-modal-card { max-height: 82%; overflow: auto; }
 .lobby-modal-card h2 { font-family: "KaiTi", "STKaiti", serif; }
 .lobby-modal-card p { margin: 0; color: #f3e3c3; font-size: 14px; line-height: 1.5; }
@@ -110,9 +96,6 @@ body {
 .lobby-notice { min-height: 18px; color: #ffd77a !important; font-size: 12px !important; }
 @media (max-height: 650px) {
   .lobby-title { margin-bottom: 18px; }
-  .mode-emblem { width: min(34vw, 145px); }
-  .mode-name { margin-top: 14px; }
-  .lobby-tool > span { width: 42px; height: 42px; }
 }
 
 .hud { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; gap: 8px; }
@@ -222,6 +205,7 @@ body {
 .controls { display: flex; gap: 10px; }
 .round-btn {
   position: relative; width: 48px; height: 48px; border-radius: 50%; font-size: 21px; color: #f3e3c3; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
   background: radial-gradient(circle at 35% 30%, #5a4a3a, #2b231c) padding-box,
     linear-gradient(145deg, #ffe39a, #c58b3d 42%, #70451e 75%, #e0ad54) border-box;
   border: 4px solid transparent;
