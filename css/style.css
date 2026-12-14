@@ -99,6 +99,22 @@ body {
 }
 
 .hud { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; gap: 8px; }
+.back-lobby-btn {
+  flex: 0 0 42px; width: 42px; height: 42px; display: grid; place-items: center; padding: 0;
+  border: 1px solid #e8c778; border-radius: 14px; color: #fff1c8; font: 700 28px/1 "Segoe UI", sans-serif; cursor: pointer;
+  background: radial-gradient(circle at 32% 24%, #738c70, #315347 62%, #1c332d);
+  box-shadow: inset 0 1px 2px #fff8d766, 0 0 0 2px #19332c, 0 3px 0 #18251f, 0 5px 10px #0008;
+  transition: transform .2s ease, filter .2s ease, box-shadow .2s ease;
+}
+.back-lobby-btn span { display: block; animation: back-arrow-nudge 1.8s ease-in-out infinite; }
+.back-lobby-btn:hover, .back-lobby-btn:focus-visible {
+  transform: translateX(-2px); filter: brightness(1.2);
+  box-shadow: inset 0 1px 2px #fff8d799, 0 0 0 2px #19332c, 0 0 12px #a8d7a788, 0 4px 0 #18251f, 0 7px 12px #0009;
+}
+.back-lobby-btn:focus-visible { outline: 2px solid #ffe39a; outline-offset: 3px; }
+.back-lobby-btn:active { transform: scale(.94); }
+@keyframes back-arrow-nudge { 50% { transform: translateX(-3px); } }
+@media (prefers-reduced-motion: reduce) { .back-lobby-btn, .back-lobby-btn span { transition: none; animation: none; } }
 .player { display: flex; align-items: center; gap: 10px; }
 .avatar-wrap { position: relative; padding-bottom: 22px; }
 @property --turn-elapsed {
