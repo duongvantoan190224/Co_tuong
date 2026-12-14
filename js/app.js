@@ -23,7 +23,7 @@ function el(name, attrs = {}, parent) {
 }
 
 // ---------- Sound (Web Audio, synthesized) ----------
-const TURN_LIMIT = 15;
+const TURN_LIMIT = 30;
 
 class Sound {
   constructor() { this.ctx = null; this.enabled = true; }
