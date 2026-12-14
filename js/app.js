@@ -24,6 +24,7 @@ function el(name, attrs = {}, parent) {
 
 // ---------- Sound (Web Audio, synthesized) ----------
 const RING_C = 2 * Math.PI * 27;
+const TURN_LIMIT = 15;
 
 class Sound {
   constructor() { this.ctx = null; this.enabled = true; }
@@ -141,6 +142,7 @@ class App {
     this.adapter.start({ level: this.level });
     this.selected = null; this.moves = []; this.last = null; this.over = false; this.thinking = false;
     this.time = { [RED]: TIME_LIMIT, [BLACK]: TIME_LIMIT };
+    this.turnTime = TURN_LIMIT;
     $('check-banner').hidden = true;
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 1000);
@@ -151,6 +153,7 @@ class App {
     if (this.over) return;
     const t = this.engine.turn;
     this.time[t]--;
+    this.turnTime = Math.max(0, this.turnTime - 1);
     this.renderClocks();
     this.adapter.syncTimer({ red: this.time[RED], black: this.time[BLACK] });
     if (this.time[t] <= 0) {
@@ -161,12 +164,16 @@ class App {
   renderClocks() {
     const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
     for (const [c, id] of [[RED, 'clock-r'], [BLACK, 'clock-b']]) {
-      const e = $(id); e.textContent = fmt(this.time[c]);
+      const e = $(id); e.querySelector('.clock-total').textContent = fmt(this.time[c]);
       e.classList.toggle('active', !this.over && this.engine.turn === c);
       e.classList.toggle('low', this.time[c] <= 30);
       const av = $(c === RED ? 'avatar-r' : 'avatar-b');
       const on = !this.over && this.engine.turn === c;
       av.classList.toggle('active', on);
+      av.querySelector('.turn-overlay').style.setProperty('--turn-progress', on ? Math.max(0, this.turnTime / TURN_LIMIT) : 0);
+      const turnCount = e.querySelector('.turn-count');
+      turnCount.hidden = !on || this.turnTime > 4;
+      turnCount.textContent = String(this.turnTime);
       const ring = $(c === RED ? 'ring-r' : 'ring-b');
       ring.classList.toggle('on', on);
       if (on) {
@@ -220,6 +227,7 @@ class App {
 
   afterMove(rec) {
     this.last = rec;
+    this.turnTime = TURN_LIMIT;
     const st = this.engine.getStatus();
     $('check-banner').hidden = st.state !== 'check';
     if (st.state === 'check') { this.sound.check(); setTimeout(() => { $('check-banner').hidden = true; }, 1400); }
