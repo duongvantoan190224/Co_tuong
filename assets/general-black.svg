@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <radialGradient id="bg" cx=".5" cy=".35" r=".7">
+      <stop stop-color="#9ca9a2"/><stop offset="1" stop-color="#263a3c"/>
+    </radialGradient>
+    <linearGradient id="armor" x2="1" y2="1">
+      <stop stop-color="#637476"/><stop offset=".5" stop-color="#303e43"/><stop offset="1" stop-color="#182629"/>
+    </linearGradient>
+    <linearGradient id="skin" x2=".8" y2="1">
+      <stop stop-color="#e7bc8b"/><stop offset="1" stop-color="#a9694e"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".5" y2="1">
+      <stop stop-color="#f7daa0"/><stop offset=".5" stop-color="#b88e55"/><stop offset="1" stop-color="#715232"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h120v120H0z"/>
+  <circle cx="60" cy="50" r="44" fill="none" stroke="#e2d5b3" stroke-opacity=".3" stroke-width="2"/>
+  <path fill="#1e292b" d="M10 120c3-24 14-34 36-40h28c22 6 33 16 36 40z"/>
+  <path fill="url(#armor)" stroke="#263033" stroke-width="2" d="M7 120c3-20 13-30 34-35l19 11 19-11c21 5 31 15 34 35z"/>
+  <path fill="#8a8c7c" stroke="#3b4543" stroke-width="2" d="M39 84l21 12-10 18-21-19zm42 0L60 96l10 18 21-19z"/>
+  <path fill="#604036" d="M44 86l16 9 16-9-3-14H47z"/>
+  <path fill="url(#skin)" stroke="#704735" stroke-width="2" d="M35 41c0-19 10-29 25-29s25 10 25 29l-2 17c-2 13-12 26-23 27-11-1-21-14-23-27z"/>
+  <path fill="#282525" d="M35 48c-3-14 0-27 8-33 10-8 26-8 36 0 8 6 11 19 6 33l-4-15c-9 0-16-3-21-8-5 5-12 8-21 8z"/>
+  <path fill="#352925" d="M42 48q6-4 13 0l-1 3q-7-2-12 0zm36 0q-6-4-13 0l1 3q7-2 12 0z"/>
+  <path fill="#211e1d" d="M45 54q4-3 8 0-4 3-8 0zm22 0q4-3 8 0-4 3-8 0z"/>
+  <path d="M60 54l-3 10 5 1" fill="none" stroke="#a25e45" stroke-width="2" stroke-linecap="round"/>
+  <path fill="#292322" d="M60 69c-5-5-11-3-16 0 5 4 10 5 16 2 6 3 11 2 16-2-5-3-11-5-16 0z"/>
+  <path fill="#292322" d="M48 72q12 7 24 0-1 16-12 23-11-7-12-23z"/>
+  <path fill="url(#armor)" stroke="#b99b68" stroke-width="2" d="M28 37l4-16 14-3 14-10 14 10 14 3 4 16-12 4H40z"/>
+  <path fill="url(#gold)" stroke="#715232" stroke-width="2" d="M36 31q24 7 48 0l2 8q-26 8-52 0z"/>
+  <path fill="#465657" stroke="#dac18e" stroke-width="1.5" d="M60 15l8 10-8 9-8-9z"/>
+  <circle cx="60" cy="25" r="2.5" fill="#e9c98d"/>
+  <path d="M22 104l15 5M98 104l-15 5M44 116h32" fill="none" stroke="#b9a47c" stroke-width="2" stroke-linecap="round"/>
+</svg>
