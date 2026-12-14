@@ -93,6 +93,7 @@ body {
 .lobby-modal-actions { display: flex; flex-direction: column; gap: 8px; }
 .lobby-modal-actions .btn { width: 100%; }
 .room-code-input { width: 100%; padding: 11px; border: 1px solid #c8923c; border-radius: 8px; color: #f3e3c3; background: #211a14; font-size: 16px; text-align: center; text-transform: uppercase; }
+.room-code { display: block; color: #ffd77a; font-size: clamp(32px, 10vw, 46px); letter-spacing: 8px; text-shadow: 0 2px 6px #000; }
 .lobby-notice { min-height: 18px; color: #ffd77a !important; font-size: 12px !important; }
 @media (max-height: 650px) {
   .lobby-title { margin-bottom: 18px; }
@@ -184,6 +185,7 @@ body {
   width: 100%; height: 100%; display: block; border-radius: 4px; touch-action: manipulation;
   border-radius: 6px; box-shadow: inset 0 2px 5px rgba(60,30,8,.55), inset 0 -1px 2px rgba(255,235,200,.5), 0 1px 0 rgba(255,225,170,.4);
 }
+#board.board-flipped { transform: rotate(180deg); }
 .grid-line { stroke: #4a2a10; stroke-opacity: .9; stroke-width: 1.1; fill: none; stroke-linecap: square; }
 .grid-border { stroke: #4a2a10; stroke-width: 2.4; fill: none; }
 .river-text { font-family: "KaiTi", "STKaiti", "Noto Serif TC", serif; font-size: 24px; fill: rgba(110,63,29,.35); letter-spacing: 6px; text-anchor: middle; dominant-baseline: central; }
