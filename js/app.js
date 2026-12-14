@@ -76,6 +76,7 @@ class App {
     this.turnTime = TURN_LIMIT;
     this.over = true;
     this.thinking = false;
+    this.selected = null; this.moves = []; this.last = null;
     this.render(); this.renderClocks();
   }
 
