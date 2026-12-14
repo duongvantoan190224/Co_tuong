@@ -20,10 +20,10 @@ body {
 .hud { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; gap: 8px; }
 .player { display: flex; align-items: center; gap: 10px; }
 .avatar-wrap { position: relative; padding-bottom: 22px; }
-@property --turn-elapsed {
+@property --turn-left {
   syntax: "<angle>";
   inherits: true;
-  initial-value: 0deg;
+  initial-value: 360deg;
 }
 .avatar {
   position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 28px;
@@ -31,10 +31,10 @@ body {
   box-shadow: 0 0 0 1px #6e3f1d, 0 3px 6px rgba(0,0,0,.6);
   overflow: hidden;
 }
-.avatar.active { transition: --turn-elapsed 1s linear; }
+.avatar.active { transition: --turn-left 1s linear; }
 .avatar.active::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(transparent 0deg var(--turn-elapsed, 0deg), rgba(135, 206, 250, .4) var(--turn-elapsed, 0deg) 360deg);
+  background: conic-gradient(rgba(135, 206, 250, .55) 0deg var(--turn-left, 360deg), transparent var(--turn-left, 360deg) 360deg);
 }
 .ring { position: absolute; left: -3px; top: -3px; width: 60px; height: 60px; transform: rotate(-90deg); pointer-events: none; z-index: 2; display: none; overflow: visible; }
 .ring.on { display: block; }
