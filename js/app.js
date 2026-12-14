@@ -179,9 +179,12 @@ class App {
       ring.classList.toggle('on', on);
       if (on) {
         const left = Math.max(0, Math.min(1, this.turnTime / TURN_LIMIT));
+        av.style.setProperty('--turn-elapsed', `${360 * (1 - left)}deg`);
         const bar = ring.querySelector('.ring-bar');
-        bar.style.strokeDashoffset = (169.65 * (1 - left)).toFixed(2);
+        bar.style.strokeDashoffset = (-169.65 * (1 - left)).toFixed(2);
         ring.dataset.state = left > 0.5 ? 'ok' : left > 4 / TURN_LIMIT ? 'warn' : 'danger';
+      } else {
+        av.style.removeProperty('--turn-elapsed');
       }
     }
   }

@@ -20,11 +20,21 @@ body {
 .hud { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; gap: 8px; }
 .player { display: flex; align-items: center; gap: 10px; }
 .avatar-wrap { position: relative; padding-bottom: 22px; }
+@property --turn-elapsed {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
 .avatar {
-  width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 28px;
+  position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 28px;
   background: radial-gradient(circle at 35% 30%, #5a4a3a, #2b231c); border: 3px solid #c8923c;
   box-shadow: 0 0 0 1px #6e3f1d, 0 3px 6px rgba(0,0,0,.6);
   overflow: hidden;
+}
+.avatar.active { transition: --turn-elapsed 1s linear; }
+.avatar.active::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(transparent 0deg var(--turn-elapsed, 0deg), rgba(135, 206, 250, .4) var(--turn-elapsed, 0deg) 360deg);
 }
 .ring { position: absolute; left: -3px; top: -3px; width: 60px; height: 60px; transform: rotate(-90deg); pointer-events: none; z-index: 2; display: none; overflow: visible; }
 .ring.on { display: block; }
@@ -54,7 +64,8 @@ body {
 .turn-count {
   position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
   border: 1px solid #ff8a80; border-radius: 5px;
-  background: #2b1715; color: #ff453a; font-size: 22px; font-weight: 900; line-height: 1;
+  background: #2b1715; color: #ff453a; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1;
   text-shadow: 0 0 5px rgba(255, 69, 58, .65);
 }
 .turn-count[hidden] { display: none; }
