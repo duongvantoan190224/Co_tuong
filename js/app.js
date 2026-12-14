@@ -182,7 +182,10 @@ class App {
     $('tool-ranking').onclick = () => this.openLobbyDialog('Bảng xếp hạng', 'Bảng xếp hạng trực tuyến chưa được kết nối. Hãy quay lại sau nhé!');
     $('tool-help').onclick = () => this.openLobbyDialog('Bạn bè & Luật chơi', 'Luật cờ tướng: chiếu hết tướng đối phương để thắng. Tướng không được ra ngoài cung; hai tướng không được nhìn thẳng mặt nhau. Tính năng bạn bè trực tuyến chưa được kết nối.');
     $('tool-share').onclick = () => this.shareGame();
-    $('lobby-modal-close').onclick = () => { $('lobby-modal').hidden = true; };
+    $('lobby-modal-close').onclick = () => {
+      if (this.match && !this.match.started) this.leaveOnlineMatch();
+      $('lobby-modal').hidden = true;
+    };
   }
 
   startBossGame() {
@@ -383,7 +386,7 @@ class App {
   async prepareDisconnect(roomId, color, waitingOwner = false) {
     const room = this.roomRef(roomId);
     if (waitingOwner) await onDisconnect(room).remove();
-    await onDisconnect(ref(database, `rooms/${roomId}/players/${color}/online`)).set(false);
+    await onDisconnect(ref(database, `rooms/${roomId}/players/${roomSide(color)}/online`)).set(false);
   }
 
   listenToRoom(roomId, statusElement) {
@@ -505,7 +508,10 @@ class App {
       if (!result.committed) { this.thinking = false; return; }
       const rec = this.engine.makeMove(from, to);
       this.thinking = false;
-      if (rec) this.afterMove(rec);
+      if (rec) {
+        this.selected = null; this.moves = [];
+        this.afterMove(rec);
+      }
     } catch (error) {
       this.thinking = false;
       this.bubble('bubble-me', 'Không thể đồng bộ nước đi. Vui lòng thử lại.');
