@@ -64,6 +64,7 @@ class App {
     this.sound = new Sound();
     this.level = 'medium';
     this.emojiCount = 0;
+    this.musicEnabled = true;
     this.adapter.onOpponentMove((m) => this.onOpponentMove(m));
     this.adapter.onTimerSync(() => {});
     this.svg = $('board');
@@ -71,7 +72,12 @@ class App {
     this.dynamic = el('g', {}, this.svg);
     this.svg.addEventListener('pointerdown', (e) => this.onTap(e));
     this.bindUI();
-    this.newGame();
+    this.time = { [RED]: TIME_LIMIT, [BLACK]: TIME_LIMIT };
+    this.turnTime = TURN_LIMIT;
+    this.over = true;
+    this.thinking = false;
+    this.selected = null; this.moves = []; this.last = null;
+    this.render(); this.renderClocks();
   }
 
   drawGrid() {
@@ -113,6 +119,7 @@ class App {
     $('btn-chat').onclick = () => { emo.hidden = true; chat.hidden = !chat.hidden; };
     $('btn-emoji').onclick = () => { chat.hidden = true; emo.hidden = !emo.hidden; };
     $('btn-menu').onclick = () => { $('menu-modal').hidden = false; };
+    $('m-lobby').onclick = () => this.returnToLobby();
     $('m-close').onclick = () => { $('menu-modal').hidden = true; };
     $('m-new').onclick = () => { $('menu-modal').hidden = true; this.newGame(); };
     $('m-resign').onclick = () => { $('menu-modal').hidden = true; if (!this.over) this.endGame('lose', 'Bạn đã xin thua.'); };
@@ -125,6 +132,100 @@ class App {
       lv.appendChild(b);
     });
     this.refreshLevels();
+    $('mode-boss').onclick = () => this.startBossGame();
+    $('mode-pvp').onclick = () => this.openRoomDialog();
+    $('lobby-quest').onclick = () => this.openLobbyDialog('Nhiệm vụ hằng ngày', 'Thắng 1 ván cờ để hoàn thành nhiệm vụ. Tính năng nhiệm vụ sẽ được cập nhật khi có tài khoản người chơi.');
+    $('tool-settings').onclick = () => this.openSettingsDialog();
+    $('tool-ranking').onclick = () => this.openLobbyDialog('Bảng xếp hạng', 'Bảng xếp hạng trực tuyến chưa được kết nối. Hãy quay lại sau nhé!');
+    $('tool-help').onclick = () => this.openLobbyDialog('Bạn bè & Luật chơi', 'Luật cờ tướng: chiếu hết tướng đối phương để thắng. Tướng không được ra ngoài cung; hai tướng không được nhìn thẳng mặt nhau. Tính năng bạn bè trực tuyến chưa được kết nối.');
+    $('tool-share').onclick = () => this.shareGame();
+    $('lobby-modal-close').onclick = () => { $('lobby-modal').hidden = true; };
+  }
+
+  startBossGame() {
+    $('lobby-screen').hidden = true;
+    $('game-screen').hidden = false;
+    this.newGame();
+  }
+
+  returnToLobby() {
+    clearInterval(this.timer);
+    this.adapter.resign();
+    this.over = true; this.thinking = false; this.selected = null; this.moves = [];
+    $('menu-modal').hidden = true;
+    $('result-modal').hidden = true;
+    $('chat-panel').hidden = true; $('emoji-panel').hidden = true;
+    $('game-screen').hidden = true;
+    $('lobby-screen').hidden = false;
+  }
+
+  openLobbyDialog(title, message) {
+    $('lobby-modal-title').textContent = title;
+    const content = $('lobby-modal-content');
+    content.replaceChildren();
+    const p = document.createElement('p'); p.textContent = message;
+    content.appendChild(p);
+    $('lobby-modal-actions').replaceChildren();
+    $('lobby-modal').hidden = false;
+  }
+
+  openSettingsDialog() {
+    $('lobby-modal-title').textContent = 'Cài đặt';
+    const content = $('lobby-modal-content'); content.replaceChildren();
+    const note = document.createElement('p'); note.textContent = 'Tùy chỉnh âm thanh trong ván đấu.';
+    content.appendChild(note);
+    const actions = $('lobby-modal-actions'); actions.replaceChildren();
+    const addToggle = (label, getValue, setValue) => {
+      const button = document.createElement('button'); button.className = 'btn';
+      const refresh = () => { button.textContent = `${label}: ${getValue() ? 'Bật' : 'Tắt'}`; };
+      button.onclick = () => { setValue(!getValue()); refresh(); };
+      refresh(); actions.appendChild(button);
+    };
+    addToggle('Âm thanh', () => this.sound.enabled, (value) => { this.sound.enabled = value; });
+    addToggle('Nhạc nền', () => this.musicEnabled, (value) => { this.musicEnabled = value; });
+    $('lobby-modal').hidden = false;
+  }
+
+  openRoomDialog() {
+    $('lobby-modal-title').textContent = 'Đấu Đối Kháng';
+    const content = $('lobby-modal-content'); content.replaceChildren();
+    const intro = document.createElement('p'); intro.textContent = 'Tạo phòng, nhập mã phòng hoặc tìm đối thủ ngẫu nhiên.';
+    const input = document.createElement('input');
+    input.className = 'room-code-input'; input.type = 'text'; input.maxLength = 8;
+    input.placeholder = 'Nhập mã phòng'; input.setAttribute('aria-label', 'Mã phòng');
+    const notice = document.createElement('p'); notice.className = 'lobby-notice'; notice.setAttribute('aria-live', 'polite');
+    content.append(intro, input, notice);
+    const actions = $('lobby-modal-actions'); actions.replaceChildren();
+    const addButton = (label, callback) => {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'btn';
+      button.textContent = label; button.onclick = () => callback(notice); actions.appendChild(button);
+    };
+    addButton('Tạo phòng mới', (status) => {
+      const code = Math.random().toString(36).slice(2, 7).toUpperCase();
+      input.value = code;
+      status.textContent = `Mã phòng ${code} đã tạo trên thiết bị này. Phòng trực tuyến chưa được kết nối.`;
+    });
+    addButton('Vào phòng', (status) => {
+      status.textContent = input.value.trim() ? 'Chưa thể kết nối phòng trực tuyến trong phiên bản này.' : 'Vui lòng nhập mã phòng.';
+    });
+    addButton('Tìm trận ngẫu nhiên', (status) => {
+      status.textContent = 'Ghép trận trực tuyến chưa được kết nối. Tính năng sẽ sớm ra mắt!';
+    });
+    $('lobby-modal').hidden = false;
+    input.focus();
+  }
+
+  async shareGame() {
+    const shareData = { title: 'Cờ Tướng', text: 'Cùng chơi Cờ Tướng nhé!', url: window.location.href };
+    try {
+      if (navigator.share) await navigator.share(shareData);
+      else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareData.url);
+        this.openLobbyDialog('Chia sẻ', 'Đã sao chép đường dẫn trò chơi.');
+      } else this.openLobbyDialog('Chia sẻ', shareData.url);
+    } catch (error) {
+      if (error.name !== 'AbortError') this.openLobbyDialog('Chia sẻ', 'Không thể chia sẻ đường dẫn trên thiết bị này.');
+    }
   }
 
   refreshLevels() {
