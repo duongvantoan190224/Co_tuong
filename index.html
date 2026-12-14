@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1a1512">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Cờ Tướng</title>
-  <link rel="stylesheet" href="css/style.css?v=10">
+  <link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
   <main id="game" class="game">
@@ -57,7 +57,6 @@
 
     <div id="game-screen" class="game-screen" hidden>
     <header class="hud hud-top">
-      <button class="back-lobby-btn" id="btn-back-lobby" type="button" aria-label="Quay lại sảnh" title="Quay lại sảnh"><span aria-hidden="true">←</span></button>
       <div class="player">
         <div class="avatar-wrap">
           <svg class="ring" id="ring-b" viewBox="0 0 60 60" aria-hidden="true"><circle class="ring-track" cx="30" cy="30" r="27"/><circle class="ring-bar" cx="30" cy="30" r="27"/></svg>
@@ -122,6 +121,7 @@
 
     <footer class="hud hud-bottom">
       <div class="controls">
+        <button class="back-lobby-btn" id="btn-back-lobby" type="button" aria-label="Quay lại sảnh" title="Quay lại sảnh"><span aria-hidden="true">←</span></button>
         <button class="round-btn" id="btn-menu" type="button" aria-label="Menu">☰</button>
         <button class="round-btn" id="btn-chat" type="button" aria-label="Chat nhanh">💬</button>
         <button class="round-btn" id="btn-emoji" type="button" aria-label="Biểu cảm">😊<span class="badge" id="emoji-count">0</span></button>
@@ -137,10 +137,9 @@
           <div class="rank"><span class="rank-badge">Sĩ</span><span class="stars">★★★</span></div>
         </div>
       </div>
+      <div id="chat-panel" class="popup" hidden></div>
+      <div id="emoji-panel" class="popup popup-emoji" hidden></div>
     </footer>
-
-    <div id="chat-panel" class="popup" hidden></div>
-    <div id="emoji-panel" class="popup popup-emoji" hidden></div>
 
     <div id="menu-modal" class="modal" hidden>
       <div class="modal-card">
