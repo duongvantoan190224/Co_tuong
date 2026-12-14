@@ -33,15 +33,15 @@ body {
 }
 .avatar.active { transition: --turn-elapsed 1s linear; }
 .avatar.active::after {
-  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
-  background: conic-gradient(transparent 0deg var(--turn-elapsed, 0deg), rgba(135, 206, 250, .4) var(--turn-elapsed, 0deg) 360deg);
+  content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(transparent 0deg var(--turn-elapsed, 0deg), rgba(135, 206, 250, .62) var(--turn-elapsed, 0deg) 360deg);
 }
 .ring { position: absolute; left: -3px; top: -3px; width: 60px; height: 60px; transform: rotate(-90deg); pointer-events: none; z-index: 2; display: none; overflow: visible; }
 .ring.on { display: block; }
 .ring circle { fill: none; stroke-width: 4; }
 .ring-track { stroke: rgba(255,255,255,.08); }
 .ring-bar {
-  stroke: #2ecc71; stroke-linecap: round; stroke-dasharray: 169.65; stroke-dashoffset: 0;
+  stroke: #2ecc71; stroke-linecap: round; stroke-dasharray: 169.65 169.65; stroke-dashoffset: 0;
   transition: stroke-dashoffset 1s linear, stroke .8s ease; filter: drop-shadow(0 0 4px currentColor); color: #2ecc71;
 }
 .ring[data-state="warn"] .ring-bar { stroke: #f39c12; color: #f39c12; }
