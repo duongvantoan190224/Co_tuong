@@ -217,7 +217,7 @@ body {
 .bubble-opp { top: -4px; left: 10px; }
 .bubble-me { bottom: -6px; right: 10px; }
 
-.hud-bottom { flex-wrap: wrap; padding-bottom: 12px; }
+.hud-bottom { position: relative; flex-wrap: wrap; padding-bottom: 12px; }
 .hud-bottom .player-me { margin-left: auto; }
 .controls { display: flex; align-items: center; gap: 10px; }
 .round-btn {
@@ -233,7 +233,7 @@ body {
 .badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #d62a1f; color: #fff; font-size: 11px; display: grid; place-items: center; padding: 0 4px; }
 
 .popup {
-  position: absolute; left: 10px; bottom: 80px; width: calc(100% - 20px); background: rgba(24,21,18,.97); border: 2px solid #c8923c;
+  position: absolute; left: 10px; bottom: 100%; width: calc(100% - 20px); background: rgba(24,21,18,.97); border: 2px solid #c8923c;
   border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 5;
 }
 .popup[hidden], .modal[hidden], .bubble[hidden], .check-banner[hidden] { display: none; }
