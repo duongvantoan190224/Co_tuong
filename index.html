@@ -10,6 +10,64 @@
 </head>
 <body>
   <main id="game" class="game">
+    <section id="lobby-screen" class="lobby-screen" aria-label="Sảnh chờ">
+      <header class="lobby-header">
+        <div class="lobby-profile">
+          <div class="lobby-avatar"><img src="assets/general-red.svg" alt="Tướng đỏ"></div>
+          <div class="lobby-player-info">
+            <div class="lobby-name">Kỳ Thủ</div>
+            <div class="lobby-rank">Tập Sự <span aria-label="3 sao">★★★</span></div>
+            <div class="lobby-currency"><span aria-hidden="true">◈</span> 1.280 vàng</div>
+          </div>
+        </div>
+        <button id="lobby-quest" class="quest-card" type="button" aria-label="Nhiệm vụ hằng ngày">
+          <span class="quest-icon" aria-hidden="true">卷</span>
+          <span><strong>Nhiệm vụ</strong><small>Thắng 1 ván hôm nay</small></span>
+          <span class="quest-arrow" aria-hidden="true">›</span>
+        </button>
+      </header>
+
+      <div class="lobby-main">
+        <div class="lobby-title">
+          <span class="title-rule"></span>
+          <div><small>Kỳ đài sơn thủy</small><h1>Chọn chiến trường</h1></div>
+          <span class="title-rule"></span>
+        </div>
+        <div class="mode-grid">
+          <button id="mode-boss" class="mode-choice mode-boss" type="button">
+            <span class="mode-emblem" aria-hidden="true">
+              <span class="emblem-cloud cloud-one">☁</span>
+              <span class="emblem-mountain"></span>
+              <span class="emblem-piece piece-red">帥</span>
+              <span class="emblem-piece piece-black">將</span>
+              <span class="emblem-spark">✦</span>
+            </span>
+            <span class="mode-name">Đấu Với Boss</span>
+            <span class="mode-description">Luyện tập với AI</span>
+          </button>
+          <button id="mode-pvp" class="mode-choice mode-pvp" type="button">
+            <span class="mode-emblem" aria-hidden="true">
+              <span class="emblem-cloud cloud-one">❀</span>
+              <span class="emblem-mountain"></span>
+              <span class="emblem-piece piece-red">帥</span>
+              <span class="emblem-piece piece-black">將</span>
+              <span class="emblem-spark">⚡</span>
+            </span>
+            <span class="mode-name">Đấu Đối Kháng</span>
+            <span class="mode-description">Vào phòng đấu</span>
+          </button>
+        </div>
+      </div>
+
+      <footer class="lobby-toolbar" aria-label="Tiện ích">
+        <button class="lobby-tool" id="tool-settings" type="button"><span>⚙</span><small>Cài đặt</small></button>
+        <button class="lobby-tool" id="tool-ranking" type="button"><span>♛</span><small>Xếp hạng</small></button>
+        <button class="lobby-tool" id="tool-help" type="button"><span>☯</span><small>Bạn bè / Luật</small></button>
+        <button class="lobby-tool" id="tool-share" type="button"><span>↗</span><small>Chia sẻ</small></button>
+      </footer>
+    </section>
+
+    <div id="game-screen" class="game-screen" hidden>
     <header class="hud hud-top">
       <div class="player">
         <div class="avatar-wrap">
@@ -102,6 +160,7 @@
         <button class="btn" id="m-new" type="button">Ván mới</button>
         <button class="btn" id="m-resign" type="button">Xin thua</button>
         <button class="btn" id="m-sound" type="button">Âm thanh: Bật</button>
+        <button class="btn btn-ghost" id="m-lobby" type="button">Quay lại sảnh</button>
         <button class="btn btn-ghost" id="m-close" type="button">Đóng</button>
       </div>
     </div>
@@ -111,6 +170,16 @@
         <h2 id="result-title"></h2>
         <p id="result-text"></p>
         <button class="btn" id="r-new" type="button">Chơi ván mới</button>
+      </div>
+    </div>
+    </div>
+
+    <div id="lobby-modal" class="modal lobby-modal" hidden>
+      <div class="modal-card lobby-modal-card" role="dialog" aria-modal="true" aria-labelledby="lobby-modal-title">
+        <h2 id="lobby-modal-title"></h2>
+        <div id="lobby-modal-content"></div>
+        <div id="lobby-modal-actions" class="lobby-modal-actions"></div>
+        <button class="btn btn-ghost" id="lobby-modal-close" type="button">Đóng</button>
       </div>
     </div>
   </main>
