@@ -1,6 +1,8 @@
 import { BoardEngine, RED, BLACK, colorOf, opposite } from './engine.js';
 
 const VALUE = { K: 10000, A: 120, B: 120, R: 600, N: 270, C: 285, P: 30 };
+const SEARCH_TIMEOUT = Symbol('search timeout');
+const SEARCH_TIME_LIMIT = 3000;
 
 // Piece-square tables from Red's perspective (row 0 = top/enemy side). Black mirrors vertically.
 const PST = {
@@ -95,15 +97,19 @@ export class XiangqiAI {
       .sort((a, b) => b.s - a.s);
   }
 
-  _search(engine, depth, alpha, beta, color, ply) {
+  _search(engine, depth, alpha, beta, color, ply, deadline) {
+    if (Date.now() >= deadline) throw SEARCH_TIMEOUT;
+    if (depth === 0) {
+      if (!engine.hasLegalMove()) return engine.turn === color ? -100000 + ply : 100000 - ply;
+      return XiangqiAI.evaluate(engine, color);
+    }
     const moves = engine.allLegalMoves(engine.turn);
     if (moves.length === 0) return engine.turn === color ? -100000 + ply : 100000 - ply;
-    if (depth === 0) return XiangqiAI.evaluate(engine, color);
     const maximizing = engine.turn === color;
     let best = maximizing ? -Infinity : Infinity;
     for (const m of this._order(engine, moves)) {
       engine.applyUnchecked(m.from, m.to);
-      const v = this._search(engine, depth - 1, alpha, beta, color, ply + 1);
+      const v = this._search(engine, depth - 1, alpha, beta, color, ply + 1, deadline);
       engine.undo();
       if (maximizing) { if (v > best) best = v; if (best > alpha) alpha = best; }
       else { if (v < best) best = v; if (best < beta) beta = best; }
@@ -116,15 +122,25 @@ export class XiangqiAI {
   chooseMove(engine) {
     const work = engine.clone();
     const color = work.turn;
+    const deadline = Date.now() + SEARCH_TIME_LIMIT;
     const moves = this._order(work, work.allLegalMoves(color));
     if (!moves.length) return null;
-    let bestMove = null, bestScore = -Infinity;
-    for (const m of moves) {
-      work.applyUnchecked(m.from, m.to);
-      let v = this._search(work, this.config.depth - 1, -Infinity, Infinity, color, 1);
-      work.undo();
-      v += Math.random() * this.config.randomness;
-      if (v > bestScore) { bestScore = v; bestMove = m; }
+    let bestMove = moves[0];
+    for (let depth = 1; depth <= this.config.depth; depth++) {
+      let candidate = null, bestScore = -Infinity;
+      try {
+        for (const m of moves) {
+          work.applyUnchecked(m.from, m.to);
+          const v = this._search(work, depth - 1, -Infinity, Infinity, color, 1, deadline)
+            + Math.random() * this.config.randomness;
+          work.undo();
+          if (v > bestScore) { bestScore = v; candidate = m; }
+        }
+      } catch (error) {
+        if (error !== SEARCH_TIMEOUT) throw error;
+        break;
+      }
+      bestMove = candidate;
     }
     return { from: bestMove.from, to: bestMove.to };
   }

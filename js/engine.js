@@ -193,6 +193,16 @@ export class BoardEngine {
     return moves;
   }
 
+  hasLegalMove(color = this.turn) {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const p = this.board[r][c];
+        if (p && colorOf(p) === color && this.legalMoves(r, c).length) return true;
+      }
+    }
+    return false;
+  }
+
   isLegalMove(from, to) {
     const p = this.board[from[0]][from[1]];
     if (!p || colorOf(p) !== this.turn) return false;

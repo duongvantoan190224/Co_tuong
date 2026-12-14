@@ -27,22 +27,54 @@ export class LocalBotAdapter extends MatchAdapter {
     super();
     this.ai = new XiangqiAI(level);
     this.token = 0;
+    this.worker = null;
+    this.timer = null;
   }
 
   setLevel(level) { this.ai.setLevel(level); }
 
   start({ level } = {}) {
-    this.token++;
+    this.cancel();
     if (level) this.ai.setLevel(level);
   }
 
-  async sendMove(_move, engine) {
+  sendMove(_move, engine) {
+    this.cancel();
     const token = ++this.token;
-    const move = await this.ai.think(engine);
-    if (token !== this.token || !move) return;
-    this._emitMove(move);
+    const { minDelay, maxDelay } = this.ai.config;
+    const delay = minDelay + Math.random() * (maxDelay - minDelay);
+    const started = Date.now();
+    const finish = (move) => {
+      if (token !== this.token) return;
+      if (this.worker) this.worker.terminate();
+      this.worker = null;
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        if (token === this.token && move) this._emitMove(move);
+      }, Math.max(0, delay - (Date.now() - started)));
+    };
+    const fallback = () => {
+      const moves = engine.allLegalMoves();
+      finish(moves[Math.floor(Math.random() * moves.length)] || null);
+    };
+    try {
+      this.worker = new Worker(new URL('./ai-worker.js', import.meta.url), { type: 'module' });
+      this.worker.onmessage = (event) => finish(event.data);
+      this.worker.onerror = (event) => { event.preventDefault(); fallback(); };
+      this.worker.postMessage({ board: engine.board, turn: engine.turn, level: this.ai.level });
+    } catch (error) {
+      fallback();
+    }
   }
 
-  resign() { this.token++; }
-  dispose() { this.token++; super.dispose(); }
+  cancel() {
+    this.token++;
+    if (this.worker) this.worker.terminate();
+    this.worker = null;
+    clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  resign() { this.cancel(); }
+  dispose() { this.cancel(); super.dispose(); }
 }
