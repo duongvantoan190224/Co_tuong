@@ -118,6 +118,7 @@ class App {
     });
     $('btn-chat').onclick = () => { emo.hidden = true; chat.hidden = !chat.hidden; };
     $('btn-emoji').onclick = () => { chat.hidden = true; emo.hidden = !emo.hidden; };
+    $('btn-back-lobby').onclick = () => this.returnToLobby();
     $('btn-menu').onclick = () => { $('menu-modal').hidden = false; };
     $('m-lobby').onclick = () => this.returnToLobby();
     $('m-close').onclick = () => { $('menu-modal').hidden = true; };
