@@ -23,7 +23,6 @@ function el(name, attrs = {}, parent) {
 }
 
 // ---------- Sound (Web Audio, synthesized) ----------
-const RING_C = 2 * Math.PI * 27;
 const TURN_LIMIT = 15;
 
 class Sound {
@@ -158,6 +157,8 @@ class App {
     this.adapter.syncTimer({ red: this.time[RED], black: this.time[BLACK] });
     if (this.time[t] <= 0) {
       this.endGame(t === PLAYER ? 'lose' : 'win', t === PLAYER ? 'Bạn đã hết giờ.' : 'Đối thủ đã hết giờ.');
+    } else if (this.turnTime <= 0) {
+      this.endGame(t === PLAYER ? 'lose' : 'win', t === PLAYER ? 'Bạn đã hết lượt.' : 'Đối thủ đã hết lượt.');
     }
   }
 
@@ -167,20 +168,20 @@ class App {
       const e = $(id); e.querySelector('.clock-total').textContent = fmt(this.time[c]);
       e.classList.toggle('active', !this.over && this.engine.turn === c);
       e.classList.toggle('low', this.time[c] <= 30);
-      const av = $(c === RED ? 'avatar-r' : 'avatar-b');
       const on = !this.over && this.engine.turn === c;
+      e.classList.toggle('turn-warning', on && this.turnTime <= 4);
+      const av = $(c === RED ? 'avatar-r' : 'avatar-b');
       av.classList.toggle('active', on);
-      av.querySelector('.turn-overlay').style.setProperty('--turn-progress', on ? Math.max(0, this.turnTime / TURN_LIMIT) : 0);
       const turnCount = e.querySelector('.turn-count');
       turnCount.hidden = !on || this.turnTime > 4;
       turnCount.textContent = String(this.turnTime);
       const ring = $(c === RED ? 'ring-r' : 'ring-b');
       ring.classList.toggle('on', on);
       if (on) {
-        const left = Math.max(0, Math.min(1, this.time[c] / TIME_LIMIT));
+        const left = Math.max(0, Math.min(1, this.turnTime / TURN_LIMIT));
         const bar = ring.querySelector('.ring-bar');
-        bar.style.strokeDashoffset = (RING_C * (1 - left)).toFixed(2);
-        ring.dataset.state = left > 0.5 ? 'ok' : left >= 0.2 ? 'warn' : 'danger';
+        bar.style.strokeDashoffset = (169.65 * (1 - left)).toFixed(2);
+        ring.dataset.state = left > 0.5 ? 'ok' : left > 4 / TURN_LIMIT ? 'warn' : 'danger';
       }
     }
   }
