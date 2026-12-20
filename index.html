@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1a1512">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Cờ Tướng</title>
-  <link rel="stylesheet" href="css/style.css?v=11">
+  <link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
   <main id="game" class="game">
@@ -137,7 +137,14 @@
           <div class="rank"><span class="rank-badge">Sĩ</span><span class="stars">★★★</span></div>
         </div>
       </div>
-      <div id="chat-panel" class="popup" hidden></div>
+      <div id="chat-panel" class="popup chat-panel" hidden>
+        <div id="chat-log" class="chat-log" aria-live="polite"></div>
+        <div class="chat-input-row">
+          <input id="chat-input" class="chat-input" type="text" maxlength="120" placeholder="Nhắn cho đối thủ..." aria-label="Tin nhắn" autocomplete="off">
+          <button id="chat-send" class="chat-send" type="button">Gửi</button>
+        </div>
+        <div id="chat-quick" class="chat-quick"></div>
+      </div>
       <div id="emoji-panel" class="popup popup-emoji" hidden></div>
     </footer>
 
