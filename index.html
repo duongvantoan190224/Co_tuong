@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1a1512">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Cờ Tướng</title>
-  <link rel="stylesheet" href="css/style.css?v=14">
+  <link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
   <main id="game" class="game">
@@ -148,6 +148,47 @@
       <div id="emoji-panel" class="popup popup-emoji" hidden></div>
     </footer>
 
+    <aside id="side-panel" class="side-panel" aria-label="Bảng điều khiển ván đấu">
+      <section class="side-block">
+        <h3 class="side-title">Kỳ thủ</h3>
+        <div class="side-player" id="side-red">
+          <span class="side-dot side-dot-red" aria-hidden="true">帥</span>
+          <div class="side-player-info">
+            <span class="side-player-name" id="side-red-name">Đỏ</span>
+            <span class="side-player-state" id="side-red-state">—</span>
+          </div>
+        </div>
+        <div class="side-player" id="side-black">
+          <span class="side-dot side-dot-black" aria-hidden="true">將</span>
+          <div class="side-player-info">
+            <span class="side-player-name" id="side-black-name">Đen</span>
+            <span class="side-player-state" id="side-black-state">—</span>
+          </div>
+        </div>
+      </section>
+      <section class="side-block">
+        <h3 class="side-title">Trạng thái</h3>
+        <p class="side-status" id="side-status">Chưa có ván đấu.</p>
+      </section>
+      <section class="side-block side-block-moves">
+        <h3 class="side-title">Lịch sử nước đi</h3>
+        <ol class="move-list" id="move-list"></ol>
+      </section>
+      <section class="side-block side-block-chat">
+        <h3 class="side-title">Trò chuyện</h3>
+        <div id="side-chat-log" class="chat-log" aria-live="polite"></div>
+        <div class="chat-input-row">
+          <input id="side-chat-input" class="chat-input" type="text" maxlength="120" placeholder="Nhắn cho đối thủ..." aria-label="Tin nhắn" autocomplete="off">
+          <button id="side-chat-send" class="chat-send" type="button">Gửi</button>
+        </div>
+      </section>
+      <section class="side-block side-block-actions">
+        <button class="btn" id="side-new" type="button">Ván mới</button>
+        <button class="btn btn-ghost" id="side-resign" type="button">Xin thua</button>
+        <button class="btn btn-ghost" id="side-lobby" type="button">Về sảnh</button>
+      </section>
+    </aside>
+
     <div id="menu-modal" class="modal" hidden>
       <div class="modal-card">
         <h2>Menu</h2>
@@ -178,6 +219,6 @@
       </div>
     </div>
   </main>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=17"></script>
 </body>
 </html>

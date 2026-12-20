@@ -1,4 +1,4 @@
-import { XiangqiAI } from './ai.js';
+import { XiangqiAI } from './ai.js?v=17';
 
 // Abstract bridge between UI and the opponent source.
 // A FirebaseMatchAdapter can later extend this without touching UI/Engine.

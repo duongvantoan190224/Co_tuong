@@ -113,6 +113,25 @@ body {
 .pvp-chip-waiting { color: #2a1a08; background: #e0b45f; border-color: #f5d68d; }
 .pvp-chip-playing { color: #fff1d6; background: #7a2f22; border-color: #d98164; }
 .pvp-chip-finished { color: #e1d1b3; background: #3a3026; border-color: #6e6252; }
+.pvp-chip-ready { color: #10240f; background: #9fd86a; border-color: #cdf3a4; }
+.pvp-item-detail { color: #e1d1b3; }
+/* Bảng ghế Đỏ - Đen trong phòng chờ */
+.pvp-seats { display: flex; gap: 8px; }
+.pvp-seat {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+  border: 1px solid #6e5a3c; border-radius: 10px; background: #1d1712;
+}
+.pvp-seat-red { border-color: #a5442f; box-shadow: inset 0 0 0 1px #d9816433; }
+.pvp-seat-black { border-color: #5a5148; box-shadow: inset 0 0 0 1px #cfc6b833; }
+.pvp-seat.mine { border-color: #ffd77a; box-shadow: 0 0 0 1px #ffd77a66, 0 0 10px #ffd77a33; }
+.pvp-seat-avatar { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%; background: #2a211a; object-fit: cover; }
+.pvp-seat-info { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.pvp-seat-label { color: #e1d1b3; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.pvp-seat-name { color: #ffd77a; font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-seat-state { color: #9d8c73; font-size: 10px; }
+.pvp-seat-state.on { color: #9fd86a; }
+.pvp-seat-state.off { color: #e08a6a; }
+.pvp-room-line { margin: 0; color: #f6e5c4 !important; font-size: 12px !important; }
 .pvp-form { display: flex; gap: 8px; }
 .pvp-form .btn { flex: 0 0 auto; width: auto; padding: 10px 14px; white-space: nowrap; }
 .pvp-input {
@@ -122,6 +141,7 @@ body {
 .pvp-input::placeholder { color: #9d8c73; }
 .pvp-room-head { color: #e1d1b3 !important; font-size: 12px !important; }
 .pvp-room-status {
+  display: flex; flex-direction: column; gap: 8px;
   padding: 10px; border: 1px dashed #8a6a3c; border-radius: 10px; background: #241d17;
   color: #f6e5c4 !important; font-size: 13px !important;
 }
@@ -314,3 +334,192 @@ body {
 .chat-quick button { flex: 1 1 45%; padding: 8px 6px; border-radius: 8px; border: 1px solid #6e4f2c; background: #2b231c; color: #f3e3c3; font-size: 12px; text-align: center; cursor: pointer; }
 .chat-quick button:active { transform: scale(.97); }
 .pvp-chat { display: flex; flex-direction: column; gap: 6px; }
+
+/* ==========================================================================
+   RESPONSIVE / ADAPTIVE
+   - Mặc định (toàn bộ CSS phía trên) = giao diện ĐIỆN THOẠI (< 768px): GIỮ NGUYÊN.
+   - html[data-device="tablet"]  : 768px – 1199px (và tablet cảm ứng màn hình lớn)
+   - html[data-device="desktop"] : >= 1200px có chuột
+   `data-device` / `data-orientation` do js/app.js cập nhật lại mỗi khi resize / xoay máy.
+   ========================================================================== */
+.side-panel { display: none; }   /* bảng điều khiển bên phải: chỉ dùng ở desktop */
+
+/* ===================== TABLET (768px – 1199px) ===================== */
+html[data-device="tablet"] .game {
+  width: 100vw; max-width: none; height: 100dvh; max-height: 100dvh;
+  border-radius: 0; box-shadow: none;
+}
+html[data-device="tablet"] .lobby-screen { padding: 18px 24px 20px; }
+html[data-device="tablet"] .lobby-avatar { flex-basis: 64px; width: 64px; height: 64px; }
+html[data-device="tablet"] .lobby-avatar img { width: 64px; height: 64px; }
+html[data-device="tablet"] .lobby-name { font-size: 19px; }
+html[data-device="tablet"] .lobby-rank, html[data-device="tablet"] .lobby-currency { font-size: 12.5px; }
+html[data-device="tablet"] .quest-card { max-width: 42%; padding: 8px 12px; }
+html[data-device="tablet"] .quest-card strong { font-size: 12.5px; }
+html[data-device="tablet"] .quest-card small { font-size: 10.5px; }
+html[data-device="tablet"] .lobby-title h1 { font-size: clamp(26px, 3.4vw, 34px); }
+html[data-device="tablet"] .mode-grid { gap: 22px; }
+html[data-device="tablet"] .mode-choice { flex: 0 1 210px; width: min(210px, calc((100% - 22px) / 2)); height: 240px; }
+html[data-device="tablet"] .mode-emblem { flex-basis: 88px; width: 88px; height: 88px; }
+html[data-device="tablet"] .emblem-piece { width: 70px; height: 70px; font-size: 42px; }
+html[data-device="tablet"] .mode-name { font-size: 19px; }
+html[data-device="tablet"] .mode-description { font-size: 12.5px; }
+html[data-device="tablet"] .lobby-tool > span { width: 56px; height: 56px; font-size: 24px; }
+html[data-device="tablet"] .lobby-tool small { font-size: 12px; }
+html[data-device="tablet"] .lobby-toolbar { gap: 12px; }
+
+/* Trong ván: HUD rộng rãi, bàn cờ lớn hơn (không bị bóp thành 1 cột hẹp) */
+html[data-device="tablet"] .hud { padding: 12px 20px; }
+html[data-device="tablet"] .name { font-size: 16px; padding: 4px 16px; }
+html[data-device="tablet"] .clock { font-size: 17px; }
+html[data-device="tablet"] .round-btn, html[data-device="tablet"] .back-lobby-btn { width: 54px; height: 54px; }
+html[data-device="tablet"] .board-area { padding: 6px 18px; }
+html[data-device="tablet"] .board-frame {
+  max-width: min(100%, calc((100dvh - 200px) * 380 / 420));
+}
+html[data-device="tablet"] .chat-log { max-height: 200px; }
+
+/* Modal PvP: rộng hơn, chữ & nút dễ chạm; phòng đấu chia 2 cột (ghế | chat) */
+html[data-device="tablet"] .modal-card { width: min(720px, 92vw); padding: 20px; }
+html[data-device="tablet"] .lobby-modal-card { max-height: 88%; }
+html[data-device="tablet"] .lobby-modal-card h2 { font-size: 21px; }
+html[data-device="tablet"] .lobby-modal-card p { font-size: 15px; }
+html[data-device="tablet"] .btn { font-size: 17px; padding: 14px; }
+html[data-device="tablet"] .pvp-list { max-height: 38vh; }
+html[data-device="tablet"] .pvp-item { padding: 12px 14px; }
+html[data-device="tablet"] .pvp-item-name { font-size: 16px; }
+html[data-device="tablet"] .pvp-item-meta { font-size: 13px; }
+html[data-device="tablet"] .pvp-input { font-size: 16px; padding: 12px; }
+html[data-device="tablet"] .pvp-seat { padding: 10px; }
+html[data-device="tablet"] .pvp-seat-avatar { flex-basis: 40px; width: 40px; height: 40px; }
+html[data-device="tablet"] .pvp-seat-name { font-size: 15px; }
+html[data-device="tablet"] #lobby-modal-content[data-view="room"] {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; align-items: start;
+}
+html[data-device="tablet"] #lobby-modal-content[data-view="room"] .pvp-room-head,
+html[data-device="tablet"] #lobby-modal-content[data-view="room"] .lobby-notice { grid-column: 1 / -1; }
+
+/* ===================== DESKTOP / LAPTOP (>= 1200px) ===================== */
+html[data-device="desktop"] body { background: #100e0c; }
+html[data-device="desktop"] .game {
+  width: 100vw; max-width: 1560px; height: 100dvh; max-height: 100dvh;
+  border-radius: 0; box-shadow: 0 0 60px #000;
+}
+
+/* Sảnh: rộng rãi, thẻ lớn, không bó hẹp như điện thoại */
+html[data-device="desktop"] .lobby-screen { padding: 26px 44px 30px; }
+html[data-device="desktop"] .lobby-header { max-width: 1080px; width: 100%; margin: 0 auto; }
+html[data-device="desktop"] .lobby-avatar { flex-basis: 66px; width: 66px; height: 66px; }
+html[data-device="desktop"] .lobby-avatar img { width: 66px; height: 66px; }
+html[data-device="desktop"] .lobby-name { font-size: 20px; }
+html[data-device="desktop"] .lobby-main { max-width: 980px; width: 100%; margin: 0 auto; }
+html[data-device="desktop"] .lobby-title h1 { font-size: 34px; }
+html[data-device="desktop"] .mode-grid { gap: 30px; }
+html[data-device="desktop"] .mode-choice { flex: 0 1 240px; width: 240px; height: 270px; }
+html[data-device="desktop"] .mode-emblem { flex-basis: 98px; width: 98px; height: 98px; }
+html[data-device="desktop"] .emblem-piece { width: 78px; height: 78px; font-size: 46px; }
+html[data-device="desktop"] .mode-name { font-size: 21px; }
+html[data-device="desktop"] .mode-description { font-size: 13px; }
+html[data-device="desktop"] .lobby-toolbar { max-width: 640px; width: 100%; margin: 0 auto; gap: 16px; }
+html[data-device="desktop"] .lobby-tool > span { width: 58px; height: 58px; font-size: 25px; }
+html[data-device="desktop"] .lobby-tool small { font-size: 12px; }
+
+/* Ván đấu: bố cục ngang — bàn cờ bên trái, bảng điều khiển bên phải */
+html[data-device="desktop"] .game-screen:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "hudtop  side"
+    "board   side"
+    "hudbot  side";
+  column-gap: 14px;
+}
+html[data-device="desktop"] .hud-top { grid-area: hudtop; padding: 12px 20px 4px; }
+html[data-device="desktop"] .board-area { grid-area: board; padding: 4px 0 4px 20px; }
+html[data-device="desktop"] .hud-bottom { grid-area: hudbot; padding: 4px 20px 14px; }
+html[data-device="desktop"] .name { font-size: 15px; }
+html[data-device="desktop"] .clock { font-size: 16px; }
+html[data-device="desktop"] .board-frame {
+  max-width: min(100%, calc((100dvh - 180px) * 380 / 420));
+}
+
+/* Bảng điều khiển bên phải */
+html[data-device="desktop"] .side-panel {
+  grid-area: side; display: flex; flex-direction: column; gap: 10px;
+  min-height: 0; height: 100%; padding: 14px 16px 14px 0; overflow: hidden;
+}
+html[data-device="desktop"] .side-block {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
+  border: 1px solid #6b5133; border-radius: 12px; background: rgba(24, 20, 16, .8);
+  box-shadow: inset 0 1px #fff2c61f;
+}
+html[data-device="desktop"] .side-title {
+  margin: 0; color: #f2d38c; font: 700 12px "KaiTi", "STKaiti", serif;
+  letter-spacing: 1px; text-transform: uppercase;
+}
+html[data-device="desktop"] .side-player {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px;
+  border: 1px solid transparent; border-radius: 10px;
+}
+html[data-device="desktop"] .side-player.turn { border-color: #ffd77a; background: rgba(255, 215, 122, .12); }
+html[data-device="desktop"] .side-dot {
+  flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  font: 900 18px "KaiTi", "STKaiti", serif;
+  background: radial-gradient(circle at 34% 26%, #fffaf0, #f7e3bc 45%, #d9ae6f 80%, #a87a3e);
+  box-shadow: inset 0 0 0 2px #f9e3b8, 0 2px 4px #0008;
+}
+html[data-device="desktop"] .side-dot-red { color: #b3160c; }
+html[data-device="desktop"] .side-dot-black { color: #15110d; }
+html[data-device="desktop"] .side-player-info { display: flex; flex-direction: column; min-width: 0; }
+html[data-device="desktop"] .side-player-name { color: #ffe9b8; font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-device="desktop"] .side-player-state { color: #c6b79d; font-size: 11px; }
+html[data-device="desktop"] .side-status { margin: 0; color: #f3e3c3; font-size: 12.5px; line-height: 1.45; }
+html[data-device="desktop"] .side-block-moves { flex: 1 1 auto; min-height: 96px; }
+html[data-device="desktop"] .move-list {
+  display: flex; flex-direction: column; gap: 3px; min-height: 0; flex: 1 1 auto;
+  margin: 0; padding: 0; list-style: none; overflow-y: auto;
+}
+html[data-device="desktop"] .move-row {
+  display: flex; align-items: center; gap: 6px; padding: 2px 5px; border-radius: 6px;
+  font-size: 12.5px; background: rgba(255, 255, 255, .04);
+}
+html[data-device="desktop"] .move-row.black { background: rgba(0, 0, 0, .3); }
+html[data-device="desktop"] .move-no { flex: 0 0 26px; color: #a99a82; font-variant-numeric: tabular-nums; }
+html[data-device="desktop"] .move-piece {
+  flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font: 900 14px "KaiTi", "STKaiti", serif;
+  background: radial-gradient(circle at 34% 26%, #fffaf0, #f7e3bc 45%, #d9ae6f 80%, #a87a3e);
+}
+html[data-device="desktop"] .move-row.red .move-piece { color: #b3160c; }
+html[data-device="desktop"] .move-row.black .move-piece { color: #15110d; }
+html[data-device="desktop"] .move-text { color: #f3e3c3; }
+html[data-device="desktop"] .move-empty { color: #9d8c73; font-size: 12px; }
+html[data-device="desktop"] .side-block-chat { flex: 0 0 auto; }
+html[data-device="desktop"] #side-chat-log { max-height: 150px; }
+html[data-device="desktop"] .side-block-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+html[data-device="desktop"] .side-block-actions #side-new { grid-column: 1 / -1; }
+html[data-device="desktop"] .side-block-actions .btn { padding: 11px 12px; font-size: 15px; }
+
+/* Modal trên desktop: mở rộng theo chiều ngang, không bị bó hẹp */
+html[data-device="desktop"] .modal-card { width: min(460px, 90vw); }
+html[data-device="desktop"] .lobby-modal-card { width: min(1040px, 86vw); max-height: 86%; padding: 22px 26px; gap: 14px; }
+html[data-device="desktop"] .lobby-modal-card h2 { font-size: 22px; }
+html[data-device="desktop"] .lobby-modal-card p { font-size: 15px; }
+html[data-device="desktop"] .lobby-modal-actions { flex-direction: row; justify-content: center; gap: 10px; }
+html[data-device="desktop"] .lobby-modal-actions .btn { width: auto; min-width: 200px; }
+html[data-device="desktop"] .pvp-list { max-height: 46vh; }
+html[data-device="desktop"] .pvp-item { padding: 12px 16px; }
+html[data-device="desktop"] .pvp-item-name { font-size: 16px; }
+html[data-device="desktop"] .pvp-item-meta { font-size: 12.5px; }
+html[data-device="desktop"] .pvp-input { font-size: 15px; padding: 12px; }
+html[data-device="desktop"] .pvp-room-status { padding: 14px; gap: 10px; }
+html[data-device="desktop"] .pvp-seat { padding: 10px; }
+html[data-device="desktop"] .pvp-seat-avatar { flex-basis: 40px; width: 40px; height: 40px; }
+html[data-device="desktop"] .pvp-seat-name { font-size: 15px; }
+html[data-device="desktop"] #lobby-modal-content[data-view="room"] {
+  display: grid; grid-template-columns: 1.05fr 1fr; gap: 14px 18px; align-items: start;
+}
+html[data-device="desktop"] #lobby-modal-content[data-view="room"] .pvp-room-head,
+html[data-device="desktop"] #lobby-modal-content[data-view="room"] .lobby-notice { grid-column: 1 / -1; }
+html[data-device="desktop"] .pvp-chat .chat-log { max-height: 220px; }

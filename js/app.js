@@ -1,6 +1,6 @@
-import { BoardEngine, RED, BLACK, ROWS, COLS, colorOf } from './engine.js';
-import { LocalBotAdapter } from './adapter.js';
-import { LEVELS } from './ai.js';
+import { BoardEngine, RED, BLACK, ROWS, COLS, colorOf } from './engine.js?v=17';
+import { LocalBotAdapter } from './adapter.js?v=17';
+import { LEVELS } from './ai.js?v=17';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
@@ -9,6 +9,8 @@ import {
 
 const NS = 'http://www.w3.org/2000/svg';
 const CELL = 40, MX = 30, MY = 30;
+// Phải khớp với ?v= trong index.html để GitHub Pages không phục vụ JS cũ từ cache.
+const APP_VERSION = '17';
 // Replace these values with the Firebase web app settings from Firebase Console.
 // Enable Realtime Database and configure its URL before deploying to GitHub Pages.
 const firebaseConfig = {
@@ -33,15 +35,52 @@ const QUICK_CHATS = ['Chào bạn, chúc chơi vui!', 'Nước đi hay đấy!',
 const EMOJIS = ['😀', '😎', '😅', '😭', '😡', '👍', '👏', '🤝'];
 const opposite = (color) => color === RED ? BLACK : RED;
 const roomSide = (color) => color === RED ? 'red' : 'black';
+
+// ---------- Nhận diện thiết bị: phone / tablet / desktop ----------
+// Kết hợp với CSS (html[data-device=...] + @media):
+//   phone   : < 768px           -> GIỮ NGUYÊN giao diện iPhone hiện tại
+//   tablet  : 768px – 1199px    -> container rộng, modal/chữ/nút lớn hơn
+//             (máy cảm ứng màn hình lớn như iPad ngang cũng xếp vào tablet)
+//   desktop : >= 1200px có chuột -> bố cục ngang: bàn cờ + bảng điều khiển bên phải
+const DEVICE_MIN_TABLET = 768;
+const DEVICE_MIN_DESKTOP = 1200;
+const TouchQuery = window.matchMedia('(pointer: coarse)');
+const HoverQuery = window.matchMedia('(hover: hover)');
+function detectDevice() {
+  const w = window.innerWidth, h = window.innerHeight;
+  let device = 'phone';
+  if (w >= DEVICE_MIN_TABLET) {
+    device = (w < DEVICE_MIN_DESKTOP || (TouchQuery.matches && !HoverQuery.matches)) ? 'tablet' : 'desktop';
+  }
+  return { device, orientation: h >= w ? 'portrait' : 'landscape' };
+}
+function applyDeviceAttributes() {
+  const { device, orientation } = detectDevice();
+  const root = document.documentElement;
+  if (root.dataset.device !== device) root.dataset.device = device;
+  if (root.dataset.orientation !== orientation) root.dataset.orientation = orientation;
+  return device;
+}
+// Đặt sớm để CSS áp đúng layout ngay từ đầu (module chạy sau khi HTML đã được parse).
+applyDeviceAttributes();
+// Tên ô cờ dạng a1..i10 cho lịch sử nước đi (cột a-i, hàng 1-10 từ dưới lên).
+const cellName = ([r, c]) => `${'abcdefghi'[c]}${10 - r}`;
 // ---------- Cấu trúc Realtime Database cho Đấu Đối Kháng (PvP) ----------
 // pvp_lobbies/{lobbyId}: { name, createdBy, createdAt, rooms: { {roomId}: {...} } }
 // pvp_lobbies/{lobbyId}/rooms/{roomId}: {
 //   name, createdBy, createdAt,
-//   status: 'waiting' | 'playing' | 'finished',
-//   waiting: { id, name, at } | null,                        // nguoi dang bam "Tim doi thu"
-//   players: { red: {id,name,online}, black: {id,name,online} } | null,
+//   status: 'waiting' | 'ready' | 'playing' | 'finished',
+//   players: {
+//     red:   { id, clientId, name, online, at },   // id = Firebase uid, clientId = định danh TAB/phiên
+//     black: { id, clientId, name, online, at },
+//   } | null,
+//   waiting: null (đã bỏ - giữ lại chỉ để đọc dữ liệu cũ),
 //   turn, lastMove, chat, winner, startedAt,
 // }
+// Ghi chú: 'id' (uid ẩn danh của Firebase) được DÙNG CHUNG cho mọi tab trên cùng một trình duyệt
+// (Firebase Auth lưu phiên trong IndexedDB), nên KHÔNG thể dùng 'id' để phân biệt 2 người chơi
+// đang mở 2 tab. Vì vậy mọi so khớp "ai là ai" trong phòng dùng 'clientId' (mỗi tab một giá trị,
+// lưu trong sessionStorage nên tải lại trang vẫn giữ nguyên ghế đang ngồi).
 // Node goc tren Realtime Database. Neu Rules cua ban chua mo 'pvp_lobbies', hay cap nhat Rules
 // (xem README.md) hoac doi PVP_ROOT sang mot node khac duoc phep doc/ghi.
 const PVP_ROOT = 'pvp_lobbies';
@@ -51,6 +90,38 @@ const DEFAULT_LOBBIES = [
   ['mien-nam', 'Miền Nam'],
 ];
 const newPlayerId = () => window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+// Định danh TAB: lưu trong sessionStorage nên mỗi tab có giá trị riêng (2 tab cùng trình duyệt
+// vẫn ghép cặp được) nhưng tải lại trang trong cùng tab thì giữ nguyên ghế đang ngồi.
+const PVP_CLIENT_KEY = 'cotuong_pvp_client';
+const tabClientId = () => {
+  try {
+    const saved = sessionStorage.getItem(PVP_CLIENT_KEY);
+    if (saved) return saved;
+    const id = newPlayerId();
+    sessionStorage.setItem(PVP_CLIENT_KEY, id);
+    return id;
+  } catch { return newPlayerId(); }
+};
+// Tên hiển thị riêng cho từng tab/thiết bị (lưu theo phiên để tab mới luôn có tên khác).
+const PVP_NAME_KEY = 'cotuong_pvp_name';
+const newPlayerName = () => {
+  const pick = () => `Kỳ Thủ ${Math.floor(1000 + Math.random() * 9000)}`;
+  try {
+    const saved = sessionStorage.getItem(PVP_NAME_KEY);
+    if (saved) return saved;
+    const name = pick();
+    sessionStorage.setItem(PVP_NAME_KEY, name);
+    return name;
+  } catch { return pick(); }
+};
+// Ghế Đỏ/Đen của phòng (chịu được dữ liệu cũ chỉ có 'waiting' hoặc node rỗng).
+const roomSeats = (room) => {
+  const players = (room && typeof room.players === 'object' && room.players) || {};
+  const pick = (side) => (players[side] && typeof players[side] === 'object' ? players[side] : null);
+  return { red: pick('red'), black: pick('black') };
+};
+const roomSeatCount = (room) => { const s = roomSeats(room); return [s.red, s.black].filter(Boolean).length; };
+const roomStatus = (status) => (status === 'playing' || status === 'ready' || status === 'finished' ? status : 'waiting');
 const newRoomCode = () => {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
@@ -108,6 +179,10 @@ class App {
     this.sound = new Sound();
     this.level = 'medium';
     this.playerId = newPlayerId();
+    // clientId: định danh TAB/phiên hiện tại. Khác nhau giữa 2 tab cùng trình duyệt (khác với
+    // uid ẩn danh của Firebase - vốn bị dùng chung), nhờ vậy 2 tab vẫn ghép cặp được với nhau.
+    this.clientId = tabClientId();
+    this.playerName = newPlayerName();
     this.playerColor = RED;
     this.flipped = false;
     this.match = null;
@@ -117,7 +192,10 @@ class App {
     this.pvp = { lobbyId: null, lobbyName: '', roomId: null, roomName: '' };
     this.pvpView = null;
     this.pvpUI = null;
-    this.pvpWaiting = false;
+    this.mySeat = null;        // 'red' | 'black' | null - ghế của mình trong phòng đang mở
+    this.pvpWantSeat = false;  // true: tự nhận ghế khi vào phòng / bấm "Tìm đối thủ"
+    this.joinInFlight = false;
+    this.lastJoinAttempt = 0;
     this.processedMoveId = null;
     this.animatingMove = null;
     this.emojiCount = 0;
@@ -128,6 +206,11 @@ class App {
     this.drawGrid();
     this.dynamic = el('g', {}, this.svg);
     this.svg.addEventListener('pointerdown', (e) => this.onTap(e));
+    // Dự phòng cho trình duyệt không phát PointerEvent (chuột vẫn chơi được).
+    if (!window.PointerEvent) {
+      this.svg.addEventListener('mousedown', (e) => this.onTap(e));
+      this.svg.addEventListener('touchstart', (e) => this.onTap((e.touches && e.touches[0]) || e), { passive: true });
+    }
     this.bindUI();
     this.time = { [RED]: TIME_LIMIT, [BLACK]: TIME_LIMIT };
     this.turnTime = TURN_LIMIT;
@@ -230,6 +313,88 @@ class App {
     $('tool-help').onclick = () => this.openLobbyDialog('Bạn bè & Luật chơi', 'Luật cờ tướng: chiếu hết tướng đối phương để thắng. Tướng không được ra ngoài cung; hai tướng không được nhìn thẳng mặt nhau. Tính năng bạn bè trực tuyến chưa được kết nối.');
     $('tool-share').onclick = () => this.shareGame();
     $('lobby-modal-close').onclick = () => this.closePvpDialog();
+
+    // --- Bảng điều khiển bên phải (chỉ hiển thị ở layout desktop) ---
+    const sideInput = $('side-chat-input');
+    const submitSideChat = () => {
+      const text = sideInput.value.trim();
+      if (!text) return;
+      sideInput.value = '';
+      this.sendChat(text);
+    };
+    $('side-chat-send').onclick = submitSideChat;
+    sideInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitSideChat(); } });
+    $('side-new').onclick = () => {
+      if (this.match) this.returnToLobby();
+      else this.newGame();
+    };
+    $('side-resign').onclick = () => { if (!this.over) this.endGame('lose', 'Bạn đã xin thua.'); };
+    $('side-lobby').onclick = () => this.returnToLobby();
+  }
+
+  // ---------- Bảng điều khiển bên phải (desktop) ----------
+  // Vẽ lại lịch sử nước đi từ engine.history.
+  renderMoveList() {
+    const list = $('move-list'); if (!list) return;
+    const hist = this.engine.history || [];
+    list.replaceChildren();
+    if (!hist.length) {
+      const li = document.createElement('li');
+      li.className = 'move-empty';
+      li.textContent = 'Chưa có nước đi nào.';
+      list.appendChild(li);
+      return;
+    }
+    hist.forEach((m, i) => {
+      const red = m.color === RED;
+      const li = document.createElement('li');
+      li.className = 'move-row ' + (red ? 'red' : 'black');
+      const no = document.createElement('span'); no.className = 'move-no';
+      no.textContent = `${Math.floor(i / 2) + 1}${i % 2 === 0 ? '.' : '…'}`;
+      const piece = document.createElement('span'); piece.className = 'move-piece';
+      piece.textContent = CHARS[m.piece.toUpperCase()][red ? 0 : 1];
+      const text = document.createElement('span'); text.className = 'move-text';
+      text.textContent = `${cellName(m.from)} → ${cellName(m.to)}` +
+        // quân bị ăn luôn thuộc phe đối phương của bên vừa đi
+        (m.captured ? ` ×${CHARS[m.captured.toUpperCase()][red ? 1 : 0]}` : '');
+      li.append(no, piece, text);
+      list.appendChild(li);
+    });
+    list.scrollTop = list.scrollHeight;
+  }
+
+  // Thông tin 2 kỳ thủ + trạng thái ván trong bảng điều khiển.
+  renderSidePanel() {
+    const redName = $('side-red-name'); if (!redName) return;
+    const myName = $('me-name').textContent || 'Bạn';
+    const oppName = $('opp-name').textContent || 'Đối thủ';
+    redName.textContent = this.playerColor === RED ? myName : oppName;
+    $('side-black-name').textContent = this.playerColor === BLACK ? myName : oppName;
+    const turnText = (color) => (this.over ? '—' : this.engine.turn === color ? 'Đang đi' : 'Chờ lượt');
+    $('side-red-state').textContent = turnText(RED);
+    $('side-black-state').textContent = turnText(BLACK);
+    const active = (color) => !this.over && this.engine.turn === color;
+    $('side-red').classList.toggle('turn', active(RED));
+    $('side-black').classList.toggle('turn', active(BLACK));
+
+    const status = $('side-status');
+    if (status) {
+      if (this.match && this.match.roomId) {
+        const label = { waiting: 'Đang chờ', ready: 'Sẵn sàng', playing: 'Đang giao đấu', finished: 'Đã kết thúc' }[roomStatus(this.roomData?.status)];
+        const parts = [`Phòng "${this.pvp?.roomName || '—'}"`];
+        if (this.pvp?.lobbyName) parts.push(this.pvp.lobbyName);
+        parts.push(label);
+        status.textContent = parts.join(' • ');
+      } else {
+        status.textContent = `Đấu với máy • Cấp độ ${LEVELS[this.level]?.label || this.level}`;
+      }
+    }
+  }
+
+  // Gọi khi đổi kích thước / xoay máy: vẽ lại phần phụ thuộc layout.
+  syncLayout() {
+    this.renderSidePanel();
+    this.renderMoveList();
   }
 
   startBossGame() {
@@ -257,6 +422,7 @@ class App {
   openLobbyDialog(title, message) {
     $('lobby-modal-title').textContent = title;
     const content = $('lobby-modal-content');
+    content.dataset.view = 'dialog';
     content.replaceChildren();
     const p = document.createElement('p'); p.textContent = message;
     content.appendChild(p);
@@ -266,7 +432,7 @@ class App {
 
   openSettingsDialog() {
     $('lobby-modal-title').textContent = 'Cài đặt';
-    const content = $('lobby-modal-content'); content.replaceChildren();
+    const content = $('lobby-modal-content'); content.dataset.view = 'dialog'; content.replaceChildren();
     const note = document.createElement('p'); note.textContent = 'Tùy chỉnh âm thanh trong ván đấu.';
     content.appendChild(note);
     const actions = $('lobby-modal-actions'); actions.replaceChildren();
@@ -288,6 +454,7 @@ class App {
   }
 
   closePvpDialog() {
+    this.pvpWantSeat = false;
     if (this.match && !this.match.started) this.leaveOnlineMatch();
     this.clearPvpListeners();
     this.pvpView = null;
@@ -313,9 +480,10 @@ class App {
     this.pvpView = 'lobbies';
     this.pvp = { lobbyId: null, lobbyName: '', roomId: null, roomName: '' };
     this.pvpUI = null;
+    this.mySeat = null;
     if (this.match && !this.match.started) this.match = null;
     $('lobby-modal-title').textContent = 'Khu vực (Sảnh)';
-    const content = $('lobby-modal-content'); content.replaceChildren();
+    const content = $('lobby-modal-content'); content.dataset.view = 'lobbies'; content.replaceChildren();
     const actions = $('lobby-modal-actions'); actions.replaceChildren();
 
     const intro = document.createElement('p');
@@ -445,9 +613,10 @@ class App {
     this.pvpView = 'rooms';
     this.pvp = { lobbyId, lobbyName, roomId: null, roomName: '' };
     this.pvpUI = null;
+    this.mySeat = null;
     if (this.match && !this.match.started) this.match = null;
     $('lobby-modal-title').textContent = lobbyName || 'Phòng đấu';
-    const content = $('lobby-modal-content'); content.replaceChildren();
+    const content = $('lobby-modal-content'); content.dataset.view = 'rooms'; content.replaceChildren();
     const actions = $('lobby-modal-actions'); actions.replaceChildren();
 
     const intro = document.createElement('p');
@@ -496,18 +665,25 @@ class App {
       return;
     }
     entries.forEach((room) => {
-      const status = room.status === 'playing' ? 'playing' : room.status === 'finished' ? 'finished' : 'waiting';
-      const label = { waiting: 'Đang chờ', playing: 'Đang đấu', finished: 'Đã kết thúc' }[status];
+      const status = roomStatus(room.status);
+      const seats = roomSeats(room);
+      const count = roomSeatCount(room);
+      const names = [seats.red, seats.black].filter(Boolean).map((seat) => seat.name || 'Kỳ Thủ');
+      const label = { waiting: 'Đang chờ', ready: 'Sẵn sàng', playing: 'Đang đấu', finished: 'Đã kết thúc' }[status];
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'pvp-item';
       const title = document.createElement('span'); title.className = 'pvp-item-name';
       title.textContent = room.name || 'Phòng đấu';
       const meta = document.createElement('span'); meta.className = 'pvp-item-meta';
       const chip = document.createElement('span'); chip.className = `pvp-chip pvp-chip-${status}`; chip.textContent = label;
-      const detail = document.createElement('span');
-      detail.textContent = status === 'waiting'
-        ? (room.waiting?.id ? `Đang chờ: ${room.waiting.name || 'Kỳ Thủ'}` : 'Phòng trống')
-        : status === 'playing' ? 'Có 2 kỳ thủ đang giao đấu' : 'Có thể vào tìm đối thủ mới';
+      const detail = document.createElement('span'); detail.className = 'pvp-item-detail';
+      detail.textContent = status === 'playing'
+        ? `${count}/2 kỳ thủ đang giao đấu`
+        : status === 'ready' ? `${count}/2 kỳ thủ: ${names.join(' vs ')}`
+          : status === 'finished' ? `${count}/2 • ván trước đã kết thúc`
+            : count ? `${count}/2 • đang chờ: ${names[0]}` : '0/2 • Phòng trống';
+      const hasOnline = [seats.red, seats.black].some((seat) => seat && seat.online !== false);
+      if (status === 'waiting' && count && !hasOnline) detail.textContent = '0/2 • Phòng trống';
       meta.append(chip, detail);
       button.append(title, meta);
       button.onclick = () => this.showRoomView(room.id, room.name || 'Phòng đấu');
@@ -548,19 +724,22 @@ class App {
     }
   }
 
-  // ===== Bước 3: vào Phòng đấu → Tìm & ghép đối thủ =====
+  // ===== Bước 3: vào Phòng đấu → tự nhận ghế Đỏ/Đen, ghép cặp & bắt đầu =====
   showRoomView(roomId, roomName) {
     this.clearPvpListeners();
     this.pvpView = 'room';
     this.pvp = { ...(this.pvp || {}), roomId, roomName };
-    this.pvpWaiting = false;
     this.match = { lobbyId: this.pvp.lobbyId, roomId, color: null, started: false };
+    this.mySeat = null;
+    this.pvpWantSeat = true;     // vào phòng là tự động xin 1 ghế, không cần bấm "Tìm đối thủ"
+    this.lastJoinAttempt = 0;
+    this.joinInFlight = false;
     $('lobby-modal-title').textContent = roomName || 'Phòng đấu';
-    const content = $('lobby-modal-content'); content.replaceChildren();
+    const content = $('lobby-modal-content'); content.dataset.view = 'room'; content.replaceChildren();
     const head = document.createElement('p'); head.className = 'pvp-room-head';
     head.textContent = `Khu vực: ${this.pvp.lobbyName || '—'}`;
-    const statusEl = document.createElement('p'); statusEl.className = 'pvp-room-status';
-    statusEl.textContent = 'Đang tải phòng...';
+    const statusEl = document.createElement('div'); statusEl.className = 'pvp-room-status';
+    statusEl.textContent = 'Đang vào phòng...';
 
     // Khung chat với đối thủ ngay trong phòng chờ (dùng chung node chat của phòng với lúc vào ván).
     const chatWrap = document.createElement('div'); chatWrap.className = 'pvp-chat';
@@ -588,12 +767,30 @@ class App {
     content.append(head, statusEl, chatWrap, noticeEl);
     const actions = $('lobby-modal-actions'); actions.replaceChildren();
     this.pvpUI = { statusEl, noticeEl, actionsEl: actions };
-    this.renderRoomActions({ status: 'waiting' });
+    this.renderRoomActions(null);          // null: đang vào phòng (chưa có dữ liệu)
     const unsubscribe = onValue(this.pvpRoomRef(this.pvp.lobbyId, roomId),
       (snapshot) => this.onPvpRoomSnapshot(snapshot),
       (error) => { noticeEl.textContent = this.pvpErrorText(error); });
     this.pvpUnsubscribers.push(unsubscribe);
     this.listenToRoomChat();
+    this.joinRoomSeat();                   // tự nhận ghế ngay khi vào phòng
+  }
+
+  // Ghế của mình trong phòng: so theo clientId (KHÔNG so theo uid vì 2 tab cùng trình duyệt
+  // dùng chung uid Firebase ẩn danh -> sẽ không bao giờ ghép cặp được).
+  seatOf(room) {
+    const seats = roomSeats(room);
+    if (seats.red && seats.red.clientId === this.clientId) return 'red';
+    if (seats.black && seats.black.clientId === this.clientId) return 'black';
+    return null;
+  }
+
+  hasFreeSeat(room) {
+    const seats = roomSeats(room);
+    return ['red', 'black'].some((side) => {
+      const seat = seats[side];
+      return !seat || seat.online === false || seat.clientId === this.clientId;
+    });
   }
 
   // Callback duy nhất cho node phòng: cập nhật UI phòng chờ VÀ điều khiển ván đấu.
@@ -620,132 +817,254 @@ class App {
       return;
     }
     if (this.pvpView !== 'room') return;
-    const side = room.players?.red?.id === this.playerId ? 'red'
-      : room.players?.black?.id === this.playerId ? 'black' : null;
-    if (room.status === 'playing' && side) { this.startOnlineGame(room); return; }
-    this.pvpWaiting = room.waiting?.id === this.playerId;
+    this.mySeat = this.seatOf(room);
+    if (room.status === 'playing' && this.mySeat) { this.startOnlineGame(room); return; }
     this.renderRoomStatus(room);
+    this.maybeAutoJoin(room);
+  }
+
+  // Nếu mình chưa có ghế (vừa vào phòng, hoặc đối thủ vừa rời ghế) thì tự nhận ghế trống.
+  maybeAutoJoin(room) {
+    if (!this.pvpWantSeat || this.match?.started) return;
+    if (room.status === 'playing') return;
+    if (this.mySeat) return;
+    if (!this.hasFreeSeat(room)) return;
+    if (this.joinInFlight) return;
+    if (Date.now() - this.lastJoinAttempt < 1200) return;
+    this.joinRoomSeat();
   }
 
   renderRoomStatus(room) {
     const ui = this.pvpUI; if (!ui) return;
-    if (room.status === 'playing') ui.statusEl.textContent = 'Phòng đang có ván đấu. Hãy quay lại sau hoặc chọn phòng khác.';
-    else if (this.pvpWaiting) ui.statusEl.textContent = 'Bạn đang chờ đối thủ trong phòng này...';
-    else if (room.waiting?.id) ui.statusEl.textContent = `Đang có người chờ: ${room.waiting.name || 'Kỳ Thủ'}. Bấm "Tìm đối thủ" để ghép cặp ngay.`;
-    else ui.statusEl.textContent = 'Phòng hiện chưa có ai. Bấm "Tìm đối thủ" để bắt đầu.';
+    const seats = roomSeats(room);
+    const count = roomSeatCount(room);
+    const bothOnline = !!(seats.red && seats.black && seats.red.online !== false && seats.black.online !== false);
+    ui.statusEl.replaceChildren();
+
+    const board = document.createElement('div'); board.className = 'pvp-seats';
+    const seatRow = (side, seat) => {
+      const row = document.createElement('div');
+      row.className = `pvp-seat pvp-seat-${side}` + (this.mySeat === side ? ' mine' : '');
+      const avatar = document.createElement('img');
+      avatar.className = 'pvp-seat-avatar';
+      avatar.src = side === 'red' ? 'assets/general-red.svg' : 'assets/general-black.svg';
+      avatar.alt = side === 'red' ? 'Tướng đỏ' : 'Tướng đen';
+      const info = document.createElement('div'); info.className = 'pvp-seat-info';
+      const label = document.createElement('span'); label.className = 'pvp-seat-label';
+      label.textContent = side === 'red' ? 'Đỏ' : 'Đen';
+      const name = document.createElement('span'); name.className = 'pvp-seat-name';
+      name.textContent = seat ? `${seat.name || 'Kỳ Thủ'}${this.mySeat === side ? ' (Bạn)' : ''}` : 'Trống';
+      const state = document.createElement('span');
+      state.className = 'pvp-seat-state' + (seat ? (seat.online === false ? ' off' : ' on') : '');
+      state.textContent = seat ? (seat.online === false ? 'Ngoại tuyến' : 'Trực tuyến') : 'Đang chờ';
+      info.append(label, name, state);
+      row.append(avatar, info);
+      return row;
+    };
+    board.append(seatRow('red', seats.red), seatRow('black', seats.black));
+
+    const status = roomStatus(room.status);
+    let line;
+    if (status === 'playing') line = this.mySeat ? 'Ván đấu đang diễn ra.' : 'Phòng đang có ván đấu. Hãy chọn phòng khác hoặc quay lại sau.';
+    else if (!this.mySeat && count >= 2) line = 'Phòng đã đủ 2 kỳ thủ. Hãy chọn phòng khác hoặc chờ ván kết thúc.';
+    else if (count >= 2 && bothOnline) line = 'Đủ 2 kỳ thủ — bấm "Bắt đầu đấu" để vào bàn cờ.';
+    else if (count >= 2) line = 'Đủ 2 kỳ thủ nhưng một bên đang mất kết nối — chờ kết nối lại...';
+    else if (count === 1) line = 'Bạn đang chờ đối thủ thứ 2 vào phòng...';
+    else line = 'Phòng đang trống.';
+
+    const summary = document.createElement('p'); summary.className = 'pvp-room-line';
+    summary.textContent = `${count}/2 kỳ thủ • ${line}`;
+    ui.statusEl.append(board, summary);
     this.renderRoomActions(room);
   }
 
   renderRoomActions(room) {
     const ui = this.pvpUI; if (!ui) return;
     const actions = ui.actionsEl; actions.replaceChildren();
-    const playing = room?.status === 'playing';
     const primary = document.createElement('button');
     primary.type = 'button'; primary.className = 'btn';
-    if (playing) {
+
+    if (!room) {                                   // chưa có dữ liệu phòng
+      primary.textContent = 'Đang vào phòng...';
+      primary.disabled = true;
+    } else if (roomStatus(room.status) === 'playing') {
       primary.textContent = 'Phòng đang đấu';
       primary.disabled = true;
-    } else if (this.pvpWaiting) {
-      primary.textContent = 'Hủy tìm';
-      primary.onclick = () => this.cancelSearch();
-    } else {
+    } else if (this.mySeat) {
+      const seats = roomSeats(room);
+      const count = roomSeatCount(room);
+      const bothOnline = !!(seats.red && seats.black && seats.red.online !== false && seats.black.online !== false);
+      if (count >= 2) {
+        primary.textContent = 'Bắt đầu đấu';
+        primary.disabled = !bothOnline;
+        primary.onclick = () => this.startMatch();
+      } else {
+        primary.textContent = 'Hủy tìm';
+        primary.onclick = () => this.cancelSearch();
+      }
+    } else if (this.hasFreeSeat(room)) {
       primary.textContent = 'Tìm đối thủ';
       primary.onclick = () => this.searchOpponent();
+    } else {
+      primary.textContent = 'Phòng đã đủ người';
+      primary.disabled = true;
     }
+
     const leave = document.createElement('button');
     leave.type = 'button'; leave.className = 'btn btn-ghost'; leave.textContent = 'Rời phòng';
     leave.onclick = () => this.leaveRoomView();
     actions.append(primary, leave);
   }
 
-  // Ghép đối thủ bằng 1 transaction atomic trên toàn node phòng:
-  //  - Nếu đã có người khác đang chờ (waiting.id !== mình) => ghép cặp, chia ghế Đỏ/Đen, chuyển 'playing'.
-  //  - Nếu chưa có ai => ghi mình vào 'waiting' và chờ (không bao giờ tự ghép với chính mình).
-  async searchOpponent() {
-    const ui = this.pvpUI; if (!ui || !this.match) return;
+  // Tự nhận ghế trống trong phòng (Đỏ trước, rồi Đen) bằng 1 transaction atomic:
+  //  - Chưa ai ngồi / ghế kia trống (hoặc người kia đã offline) => ngồi vào, status 'waiting'.
+  //  - Đủ 2 ghế của 2 clientId khác nhau => status 'ready' (hiện 2/2 + nút "Bắt đầu đấu" ở cả 2 bên).
+  //  - Phòng vừa xong ván cũ => dọn bàn rồi cho ván mới.
+  async joinRoomSeat() {
+    if (this.joinInFlight || this.match?.started) return false;
+    const ui = this.pvpUI;
+    const { lobbyId, roomId } = this.pvp || {};
+    if (!ui || !lobbyId || !roomId) return false;
     const notice = ui.noticeEl;
-    const { lobbyId, roomId } = this.pvp;
-    if (!(await this.ensureOnline(notice))) return;
-    notice.textContent = 'Đang tìm đối thủ...';
+    this.joinInFlight = true;
+    this.lastJoinAttempt = Date.now();
     try {
+      if (!(await this.ensureOnline(notice))) return false;
       const roomRef = this.pvpRoomRef(lobbyId, roomId);
+      await get(roomRef).catch(() => {});   // nạp cache để transaction không bị abort vì dữ liệu cục bộ rỗng
       const result = await runTransaction(roomRef, (room) => {
-        if (!room) return undefined;                      // phòng đã bị xóa
-        if (room.status === 'playing') return undefined;   // đang có ván, không vào được
-        const waiting = room.waiting;
-        if (waiting && waiting.id && waiting.id !== this.playerId) {
-          room.players = {
-            red: { id: waiting.id, name: waiting.name || 'Kỳ Thủ 1', online: true },
-            black: { id: this.playerId, name: 'Kỳ Thủ 2', online: true },
-          };
-          room.status = 'playing';
-          room.waiting = null;
-          room.turn = 'red';
-          room.lastMove = null;
-          room.winner = null;
-          room.startedAt = Date.now();
-          return room;   // giu nguyen 'chat' de cuoc tro chuyen luc cho tiep tuc vao van
+        if (!room) return undefined;                        // phòng đã bị xóa
+        if (this.pvpView !== 'room' || this.pvp?.roomId !== roomId) return undefined; // đã rời phòng
+        if (room.status === 'playing') return undefined;     // đang có ván đấu
+        if (room.status === 'finished') {                    // dùng lại phòng cho ván mới
+          room.players = null; room.turn = 'red'; room.lastMove = null;
+          room.chat = null; room.winner = null; room.startedAt = null; room.waiting = null;
         }
-        if (room.status !== 'waiting') {                   // phòng vừa xong ván cũ -> dọn bàn, về trạng thái chờ
-          room.status = 'waiting';
-          room.players = null;
-          room.turn = 'red';
-          room.lastMove = null;
-          room.chat = null;
-          room.winner = null;
-        }
-        room.waiting = { id: this.playerId, name: 'Kỳ Thủ', at: Date.now() };
+        const seats = roomSeats(room);
+        let side = seats.red && seats.red.clientId === this.clientId ? 'red'
+          : seats.black && seats.black.clientId === this.clientId ? 'black' : null;
+        if (!side) side = ['red', 'black'].find((s) => !seats[s] || seats[s].online === false) || null;
+        if (!side) return undefined;                         // phòng đã đủ 2 kỳ thủ trực tuyến
+        const players = { ...(room.players || {}) };
+        players[side] = { id: this.playerId, clientId: this.clientId, name: this.playerName, online: true, at: Date.now() };
+        room.players = players;
+        room.waiting = null;
+        room.status = players.red && players.black ? 'ready' : 'waiting';
         return room;
       });
       if (!result.committed) {
-        notice.textContent = 'Không thể vào phòng lúc này (phòng đang có ván hoặc vừa bị xóa). Hãy thử lại.';
-        return;
+        const current = result.snapshot?.val();
+        if (!current) notice.textContent = 'Phòng không còn tồn tại.';
+        else if (current.status === 'playing') notice.textContent = 'Phòng đang có ván đấu. Hãy chọn phòng khác.';
+        else notice.textContent = 'Phòng đã đủ 2 kỳ thủ. Hãy chọn phòng khác hoặc chờ ván kết thúc.';
+        return false;
       }
-      const room = result.snapshot.val() || {};
-      const paired = room.players?.red?.id === this.playerId || room.players?.black?.id === this.playerId;
-      if (paired) {
-        notice.textContent = 'Đã tìm thấy đối thủ! Đang vào ván...';
-      } else {
-        // Đang chờ: nếu đóng tab / mất mạng thì Realtime Database tự xóa trạng thái chờ.
-        await onDisconnect(child(roomRef, 'waiting')).remove().catch(() => {});
-        notice.textContent = 'Hiện chưa có đối thủ nào trong phòng, đang chờ người chơi khác...';
+      const room = result.snapshot?.val() || {};
+      const side = this.seatOf(room);
+      if (!side) return false;
+      if (this.mySeat && this.mySeat !== side) {
+        await onDisconnect(child(roomRef, `players/${this.mySeat}/online`)).cancel().catch(() => {});
       }
+      this.mySeat = side;
+      notice.textContent = '';
+      // Mất mạng / đóng tab => đánh dấu ghế của mình offline để người khác nhận lại được ghế.
+      onDisconnect(child(roomRef, `players/${side}/online`)).set(false).catch(() => {});
+      return true;
+    } catch (error) {
+      notice.textContent = this.pvpErrorText(error);
+      return false;
+    } finally {
+      this.joinInFlight = false;
+    }
+  }
+
+  // "Bắt đầu đấu": đủ 2 kỳ thủ trực tuyến thì chuyển phòng sang 'playing'.
+  // Ai bấm trước cũng được; bên kia nhận qua onValue và tự vào bàn cờ.
+  async startMatch() {
+    const ui = this.pvpUI; if (!ui || !this.pvp?.roomId) return;
+    const { lobbyId, roomId } = this.pvp;
+    const notice = ui.noticeEl;
+    if (!(await this.ensureOnline(notice))) return;
+    notice.textContent = 'Đang bắt đầu ván đấu...';
+    try {
+      const roomRef = this.pvpRoomRef(lobbyId, roomId);
+      await get(roomRef).catch(() => {});
+      const result = await runTransaction(roomRef, (room) => {
+        if (!room || room.status === 'playing') return undefined;
+        if (this.pvpView !== 'room' || this.pvp?.roomId !== roomId) return undefined; // đã rời phòng
+        const seats = roomSeats(room);
+        if (!seats.red || !seats.black) return undefined;
+        if (seats.red.online === false || seats.black.online === false) return undefined;
+        room.status = 'playing';
+        room.turn = 'red';
+        room.lastMove = null;
+        room.winner = null;
+        room.startedAt = Date.now();
+        room.waiting = null;
+        return room;
+      });
+      notice.textContent = result.committed ? ''
+        : 'Chưa thể bắt đầu: cần đủ 2 kỳ thủ đang trực tuyến trong phòng.';
     } catch (error) {
       notice.textContent = this.pvpErrorText(error);
     }
   }
 
-  // Xóa trạng thái chờ của mình (nếu có) bằng transaction để không đụng vào người khác.
-  async clearWaiting(lobbyId, roomId) {
+  // Nút "Tìm đối thủ" (khi đã bấm "Hủy tìm" trước đó): xin lại ghế trống trong phòng.
+  async searchOpponent() {
+    const ui = this.pvpUI; if (!ui || !this.match) return;
+    this.pvpWantSeat = true;
+    this.lastJoinAttempt = 0;
+    ui.noticeEl.textContent = 'Đang tìm đối thủ...';
+    const joined = await this.joinRoomSeat();
+    if (joined) ui.noticeEl.textContent = '';
+  }
+
+  // Hủy tìm: rời ghế của mình nhưng vẫn ở trong phòng (không đụng ghế người khác).
+  async cancelSearch() {
+    const ui = this.pvpUI; if (!ui || !this.pvp?.roomId) return;
+    this.pvpWantSeat = false;
+    await this.leaveRoomSeat(this.pvp.lobbyId, this.pvp.roomId);
+    this.mySeat = null;
+    ui.noticeEl.textContent = 'Đã hủy tìm đối thủ. Bấm "Tìm đối thủ" để vào ghế lại.';
+    if (this.roomData) this.renderRoomStatus(this.roomData);
+    else this.renderRoomActions(null);
+  }
+
+  // Rời ghế của mình (giữ nguyên ghế người khác) bằng transaction để tránh ghi đè.
+  async leaveRoomSeat(lobbyId, roomId) {
+    if (!database || !lobbyId || !roomId) return;
+    const roomRef = this.pvpRoomRef(lobbyId, roomId);
     try {
-      const roomRef = this.pvpRoomRef(lobbyId, roomId);
+      await get(roomRef).catch(() => {});
       await runTransaction(roomRef, (room) => {
-        if (!room || room.status === 'playing') return undefined;
-        if (room.waiting?.id !== this.playerId) return undefined;
+        if (!room) return undefined;
+        const seats = roomSeats(room);
+        const players = { ...(room.players || {}) };
+        let removed = false;
+        for (const side of ['red', 'black']) {
+          if (seats[side] && seats[side].clientId === this.clientId) { players[side] = null; removed = true; }
+        }
+        if (!removed) return undefined;
+        const red = players.red || null, black = players.black || null;
+        room.players = (red || black) ? { red, black } : null;
+        if (roomStatus(room.status) !== 'finished') room.status = (red && black) ? 'ready' : 'waiting';
         room.waiting = null;
         return room;
       });
-      await onDisconnect(child(roomRef, 'waiting')).cancel().catch(() => {});
+      if (this.mySeat) await onDisconnect(child(roomRef, `players/${this.mySeat}/online`)).cancel().catch(() => {});
     } catch {}
   }
 
-  async cancelSearch() {
-    const ui = this.pvpUI; if (!ui || !this.pvp?.roomId) return;
-    await this.clearWaiting(this.pvp.lobbyId, this.pvp.roomId);
-    this.pvpWaiting = false;
-    ui.noticeEl.textContent = 'Đã hủy tìm đối thủ.';
-    if (this.roomData) this.renderRoomStatus(this.roomData);
-    else this.renderRoomActions({ status: 'waiting' });
-  }
-
-  // Chỉ xóa phòng khi phòng trống (chưa có ván), không còn ai chờ và mình là người tạo phòng.
+  // Chỉ xóa phòng khi phòng trống (chưa có ván), không còn ghế nào và mình là người tạo phòng.
   async removeRoomIfEmpty(lobbyId, roomId) {
     try {
       await runTransaction(this.pvpRoomRef(lobbyId, roomId), (room) => {
         if (!room) return undefined;
         if (room.status === 'playing') return undefined;
+        const seats = roomSeats(room);
+        if (seats.red || seats.black) return undefined;
         if (room.waiting?.id) return undefined;
-        if (room.players?.red?.id || room.players?.black?.id) return undefined;
         if (room.createdBy !== this.playerId) return undefined;
         return null;
       });
@@ -754,14 +1073,21 @@ class App {
 
   async leaveRoomView() {
     const { lobbyId, lobbyName } = this.pvp || {};
+    this.pvpWantSeat = false;
     if (this.match && !this.match.started) await this.leaveOnlineMatch();
     if (lobbyId) this.showRoomList(lobbyId, lobbyName); else this.showLobbyList();
   }
 
   // ---------- Chat với đối thủ (dùng chung node chat của phòng) ----------
   myChatName() {
-    const side = this.match?.color ? roomSide(this.match.color) : null;
-    return (side && this.roomData?.players?.[side]?.name) || 'Kỳ Thủ';
+    return this.playerName || 'Kỳ Thủ';
+  }
+
+  // 1 tin nhắn là của mình hay không: ưu tiên clientId (vì 2 tab cùng trình duyệt dùng chung uid).
+  isMyMessage(message) {
+    if (!message) return false;
+    if (message.clientId) return message.clientId === this.clientId;
+    return message.playerId === this.playerId;
   }
 
   scrollChatLog(containerId) {
@@ -790,15 +1116,15 @@ class App {
     if (!log) return;
     log.replaceChildren();
     Object.values(chat || {}).forEach((message) =>
-      this.appendChatMessage(containerId, message, message.playerId === this.playerId));
+      this.appendChatMessage(containerId, message, this.isMyMessage(message)));
   }
 
   // Nhận tin nhắn mới của phòng (của đối thủ hoặc của chính mình) và hiển thị ở cả 2 khung chat.
   onChatMessage(message) {
     if (!message || typeof message.text !== 'string') return;
-    const mine = message.playerId === this.playerId;
-    this.appendChatMessage('chat-log', message, mine);
-    this.appendChatMessage('pvp-chat-log', message, mine);
+    const mine = this.isMyMessage(message);
+    // 'side-chat-log' là khung chat trong bảng điều khiển bên phải (layout desktop).
+    ['chat-log', 'pvp-chat-log', 'side-chat-log'].forEach((id) => this.appendChatMessage(id, message, mine));
     if (!mine && this.match?.started && !this.over) this.bubble('bubble-opp', message.text);
   }
 
@@ -822,8 +1148,7 @@ class App {
   }
 
   startOnlineGame(room) {
-    const side = room.players?.red?.id === this.playerId ? 'red'
-      : room.players?.black?.id === this.playerId ? 'black' : null;
+    const side = this.seatOf(room);
     if (!side) return;
     if (!this.match) this.match = { lobbyId: this.pvp?.lobbyId, roomId: this.pvp?.roomId };
     this.match.started = true;
@@ -849,15 +1174,19 @@ class App {
     this.listenToMoves();
     // Chat trong van: tai lai lich su tin nhan cua phong (ke ca tin nhan luc cho doi thu).
     this.renderChatLog('chat-log', room.chat);
-    // Ván đã bắt đầu: bỏ đăng ký dọn trạng thái chờ, thay bằng báo offline khi rớt mạng / đóng tab.
-    onDisconnect(child(this.roomRef(), 'waiting')).cancel().catch(() => {});
+    this.renderChatLog('side-chat-log', room.chat);
+    this.renderMoveList();
+    // Ván đã bắt đầu: đã có phiên trong ván nên không cần khung phòng chờ nữa.
+    this.mySeat = side;
+    this.pvpUI = null;
+    // Báo offline cho đối thủ biết nếu rớt mạng / đóng tab giữa ván.
     onDisconnect(child(this.roomRef(), `players/${side}/online`)).set(false).catch(() => {});
   }
 
   listenToMoves() {
     const unsubscribe = onValue(child(this.roomRef(), 'lastMove'), (snapshot) => {
       const move = snapshot.val();
-      if (!move?.moveId || move.moveId === this.processedMoveId || move.playerId === this.playerId || this.over) return;
+      if (!move?.moveId || move.moveId === this.processedMoveId || this.isMyMessage(move) || this.over) return;
       this.processedMoveId = move.moveId;
       const rec = this.engine.makeMove(move.from, move.to);
       if (rec) {
@@ -876,12 +1205,13 @@ class App {
     if (!this.match || this.match.started) this.bubble('bubble-me', message);
     if (!this.match || !database) {
       // Chơi với máy (không có phòng online): chỉ ghi vào khung chat của máy, không gửi lên Firebase.
-      this.appendChatMessage('chat-log', { text: message }, true);
+      ['chat-log', 'side-chat-log'].forEach((id) => this.appendChatMessage(id, { text: message }, true));
       return;
     }
     try {
       await set(push(child(this.roomRef(), 'chat')), {
         playerId: this.playerId,
+        clientId: this.clientId,
         name: this.myChatName(),
         text: message,
         timestamp: serverTimestamp(),
@@ -893,13 +1223,19 @@ class App {
     const { roomId, color } = this.match;
     const moveId = newPlayerId();
     this.thinking = true;
+    // Chốt an toàn: nếu máy chủ không phản hồi (mất mạng) thì mở khoá click sau 8 giây.
+    clearTimeout(this._syncTimer);
+    this._syncTimer = setTimeout(() => {
+      if (this.thinking) { this.thinking = false; this.bubble('bubble-me', 'Máy chủ phản hồi chậm — bạn bấm lại nhé.'); }
+    }, 8000);
     try {
       const result = await runTransaction(this.roomRef(roomId), (room) => {
         const side = color === RED ? 'red' : 'black';
-        if (!room || room.status !== 'playing' || room.turn !== side || room.players?.[side]?.id !== this.playerId) return;
+        if (!room || room.status !== 'playing' || room.turn !== side) return;
+        if (room.players?.[side]?.clientId !== this.clientId) return;
         room.turn = side === 'red' ? 'black' : 'red';
         room.lastMove = {
-          moveId, playerId: this.playerId, from, to,
+          moveId, playerId: this.playerId, clientId: this.clientId, from, to,
           piece: this.engine.at(from[0], from[1]),
           timestamp: serverTimestamp(),
         };
@@ -915,18 +1251,28 @@ class App {
     } catch (error) {
       this.thinking = false;
       this.bubble('bubble-me', 'Không thể đồng bộ nước đi. Vui lòng thử lại.');
+    } finally {
+      clearTimeout(this._syncTimer);
     }
   }
 
   async leaveOnlineMatch() {
-    if (!this.match || !database) return;
-    const { lobbyId, roomId, color } = this.match;
+    if (!database) { this.resetOnlineMatch(); return; }
+    const lobbyId = this.match?.lobbyId || this.pvp?.lobbyId;
+    const roomId = this.match?.roomId || this.pvp?.roomId;
+    if (!lobbyId || !roomId) { this.resetOnlineMatch(); return; }
     try {
-      if (this.match.started && this.roomData?.status === 'playing') {
-        await update(this.roomRef(roomId), { status: 'finished', winner: color === RED ? 'black' : 'red' });
-      } else if (!this.match.started) {
-        // Chưa vào ván: chỉ dọn trạng thái chờ của mình và xóa phòng nếu phòng trống và do mình tạo.
-        await this.clearWaiting(lobbyId, roomId);
+      if (this.match?.started && this.roomData?.status === 'playing') {
+        const winner = this.match.color === RED ? 'black' : 'red';
+        const side = this.mySeat || (this.match.color === RED ? 'red' : 'black');
+        await update(this.pvpRoomRef(lobbyId, roomId), {
+          status: 'finished',
+          winner,
+          [`players/${side}/online`]: false,   // nhả ghế để phòng có thể dùng lại cho ván mới
+        });
+      } else {
+        // Chưa vào ván (hoặc ván đã kết thúc): rời ghế của mình, xóa phòng nếu trống và do mình tạo.
+        await this.leaveRoomSeat(lobbyId, roomId);
         await this.removeRoomIfEmpty(lobbyId, roomId);
       }
     } catch {}
@@ -938,7 +1284,10 @@ class App {
     this.roomUnsubscribers = [];
     this.clearPvpListeners();
     this.match = null; this.roomData = null; this.playerColor = RED;
-    this.pvpWaiting = false;
+    this.mySeat = null;
+    this.pvpWantSeat = false;
+    this.joinInFlight = false;
+    this.pvpUI = null;
     this.setFlipped(false);
   }
 
@@ -974,6 +1323,7 @@ class App {
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 1000);
     this.render(); this.renderClocks();
+    this.renderMoveList();
   }
 
   tick() {
@@ -1015,14 +1365,25 @@ class App {
         av.style.removeProperty('--turn-elapsed');
       }
     }
+    this.renderSidePanel();
   }
 
   onTap(ev) {
-    if (this.over || this.thinking || this.engine.turn !== this.playerColor) return;
+    // Không im lặng bỏ qua nữa: nói rõ vì sao click chưa có tác dụng.
+    if (this.over) { this.bubble('bubble-me', 'Ván đã kết thúc — bấm "Ván mới" để chơi lại.'); return; }
+    if (this.thinking) {
+      this.bubble('bubble-me', this.match ? 'Đang đồng bộ nước đi...' : 'Máy đang suy nghĩ...');
+      return;
+    }
+    if (this.engine.turn !== this.playerColor) { this.bubble('bubble-me', 'Chưa tới lượt của bạn.'); return; }
     $('chat-panel').hidden = true; $('emoji-panel').hidden = true;
-    const pt = this.svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
-    const p = pt.matrixTransform(this.svg.getScreenCTM().inverse());
-    let c = Math.round((p.x - MX) / CELL), r = Math.round((p.y - MY) / CELL);
+    // Đổi toạ độ màn hình -> toạ độ bàn cờ bằng getScreenCTM() (không dùng createSVGPoint,
+    // tránh lỗi ở một số trình duyệt khiến click "chết" im lặng).
+    const ctm = this.svg.getScreenCTM();
+    if (!ctm || !ctm.a || !ctm.d) return;
+    const x = (ev.clientX - ctm.e) / ctm.a;
+    const y = (ev.clientY - ctm.f) / ctm.d;
+    let c = Math.round((x - MX) / CELL), r = Math.round((y - MY) / CELL);
     if (!BoardEngine.inside(r, c)) return;
     if (this.flipped) { r = ROWS - 1 - r; c = COLS - 1 - c; }
     this.tapCell(r, c);
@@ -1063,8 +1424,10 @@ class App {
   }
 
   afterMove(rec) {
+    this.thinking = false;      // có nước đi mới => không còn "đang chờ" nữa (tránh kẹt khoá click)
     this.last = rec;
     this.turnTime = TURN_LIMIT;
+    this.renderMoveList();
     const st = this.engine.getStatus();
     $('check-banner').hidden = st.state !== 'check';
     if (st.state === 'check') { this.sound.check(); setTimeout(() => { $('check-banner').hidden = true; }, 1400); }
@@ -1144,6 +1507,24 @@ class App {
   }
 }
 
-window.addEventListener('DOMContentLoaded', () => { window.app = new App(); });
+window.addEventListener('DOMContentLoaded', () => {
+  applyDeviceAttributes();
+  window.app = new App();
+  // Giữ layout đúng khi đổi kích thước / xoay iPad (không bị kẹt ở layout cũ).
+  let rafId = 0;
+  const scheduleLayoutSync = () => {
+    cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+      applyDeviceAttributes();
+      window.app?.syncLayout();
+    });
+  };
+  window.addEventListener('resize', scheduleLayoutSync);
+  window.addEventListener('orientationchange', scheduleLayoutSync);
+  if (TouchQuery.addEventListener) TouchQuery.addEventListener('change', scheduleLayoutSync);
+  if (HoverQuery.addEventListener) HoverQuery.addEventListener('change', scheduleLayoutSync);
+});
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
+// Dễ kiểm tra trên GitHub Pages: mở Console phải thấy đúng phiên bản này.
+console.info(`[Cờ Tướng] app.js v${APP_VERSION} đã tải`);

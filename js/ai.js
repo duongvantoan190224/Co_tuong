@@ -1,4 +1,4 @@
-import { BoardEngine, RED, BLACK, colorOf, opposite } from './engine.js';
+import { BoardEngine, RED, BLACK, colorOf, opposite } from './engine.js?v=17';
 
 const VALUE = { K: 10000, A: 120, B: 120, R: 600, N: 270, C: 285, P: 30 };
 
