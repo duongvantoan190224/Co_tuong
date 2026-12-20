@@ -95,6 +95,37 @@ body {
 .room-code-input { width: 100%; padding: 11px; border: 1px solid #c8923c; border-radius: 8px; color: #f3e3c3; background: #211a14; font-size: 16px; text-align: center; text-transform: uppercase; }
 .room-code { display: block; color: #ffd77a; font-size: clamp(32px, 10vw, 46px); letter-spacing: 8px; text-shadow: 0 2px 6px #000; }
 .lobby-notice { min-height: 18px; color: #ffd77a !important; font-size: 12px !important; }
+
+/* Đấu đối kháng: Khu vực (Sảnh) → Phòng đấu → Ghép đối thủ */
+.pvp-list { display: flex; flex-direction: column; gap: 8px; max-height: 30vh; overflow-y: auto; padding-right: 2px; }
+.pvp-empty { margin: 0; color: #d9c7a5 !important; font-size: 13px !important; }
+.pvp-item {
+  -webkit-appearance: none; appearance: none; display: flex; flex-direction: column; gap: 4px; width: 100%;
+  padding: 10px 12px; border: 1px solid #c8923c; border-radius: 10px; cursor: pointer; text-align: left;
+  color: #f6e5c4; font: inherit; background: linear-gradient(145deg, #4b3826, #2a2019);
+  box-shadow: inset 0 1px #fff2c633, 0 2px 6px #0007; transition: filter .15s ease, transform .15s ease;
+}
+.pvp-item:hover, .pvp-item:focus-visible { filter: brightness(1.14); }
+.pvp-item:active { transform: scale(.99); }
+.pvp-item-name { color: #ffd77a; font-weight: 700; font-size: 15px; }
+.pvp-item-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #e1d1b3; font-size: 11px; }
+.pvp-chip { padding: 1px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; border: 1px solid transparent; white-space: nowrap; }
+.pvp-chip-waiting { color: #2a1a08; background: #e0b45f; border-color: #f5d68d; }
+.pvp-chip-playing { color: #fff1d6; background: #7a2f22; border-color: #d98164; }
+.pvp-chip-finished { color: #e1d1b3; background: #3a3026; border-color: #6e6252; }
+.pvp-form { display: flex; gap: 8px; }
+.pvp-form .btn { flex: 0 0 auto; width: auto; padding: 10px 14px; white-space: nowrap; }
+.pvp-input {
+  flex: 1 1 auto; min-width: 0; width: auto; padding: 10px; border: 1px solid #c8923c; border-radius: 8px;
+  color: #f3e3c3; background: #211a14; font-size: 15px; text-transform: none;
+}
+.pvp-input::placeholder { color: #9d8c73; }
+.pvp-room-head { color: #e1d1b3 !important; font-size: 12px !important; }
+.pvp-room-status {
+  padding: 10px; border: 1px dashed #8a6a3c; border-radius: 10px; background: #241d17;
+  color: #f6e5c4 !important; font-size: 13px !important;
+}
+.btn[disabled] { opacity: .55; cursor: not-allowed; }
 @media (max-height: 650px) {
   .lobby-title { margin-bottom: 18px; }
 }
@@ -185,7 +216,9 @@ body {
   width: 100%; height: 100%; display: block; border-radius: 4px; touch-action: manipulation;
   border-radius: 6px; box-shadow: inset 0 2px 5px rgba(60,30,8,.55), inset 0 -1px 2px rgba(255,235,200,.5), 0 1px 0 rgba(255,225,170,.4);
 }
-#board.board-flipped { transform: rotate(180deg); }
+/* Khi nguoi choi cam quan den, ban co duoc lat bang cach doi toa do luc ve
+   (App.viewX / App.viewY trong js/app.js) — KHONG xoay ca SVG, nhe vay chu
+   tren quan co va chu song khong bi lat nguoc. */
 .grid-line { stroke: #4a2a10; stroke-opacity: .9; stroke-width: 1.1; fill: none; stroke-linecap: square; }
 .grid-border { stroke: #4a2a10; stroke-width: 2.4; fill: none; }
 .river-text { font-family: "KaiTi", "STKaiti", "Noto Serif TC", serif; font-size: 24px; fill: rgba(110,63,29,.35); letter-spacing: 6px; text-anchor: middle; dominant-baseline: central; }
@@ -251,3 +284,33 @@ body {
 .levels { display: flex; gap: 6px; }
 .levels button { flex: 1; padding: 8px 2px; border-radius: 8px; border: 1px solid #6e3f1d; background: #2b231c; color: #f3e3c3; font-size: 13px; }
 .levels button.on { background: #e0a53a; color: #1b1208; font-weight: 700; }
+
+/* ---------- Chat với đối thủ (trong ván + phòng chờ PvP) ---------- */
+.chat-panel { gap: 8px; }
+.chat-log {
+  display: flex; flex-direction: column; gap: 6px; min-height: 44px; max-height: 150px; overflow-y: auto;
+  padding: 6px; border: 1px solid #4a3a28; border-radius: 8px; background: rgba(10,8,6,.55); text-align: left;
+  overscroll-behavior: contain;
+}
+.chat-log:empty::before { content: 'Chưa có tin nhắn nào. Hãy chào đối thủ!'; color: #9d8c73; font-size: 12px; }
+.chat-msg { max-width: 84%; padding: 6px 9px; border-radius: 10px; font-size: 13px; line-height: 1.35; word-break: break-word; white-space: pre-wrap; }
+.chat-msg.mine { align-self: flex-end; background: #3f6040; color: #f2fbe9; border: 1px solid #2f4a2d; border-bottom-right-radius: 3px; }
+.chat-msg.theirs { align-self: flex-start; background: #3a3026; color: #f6e5c4; border: 1px solid #6e4f2c; border-bottom-left-radius: 3px; }
+.chat-who { display: block; margin-bottom: 2px; font-size: 10px; font-weight: 700; letter-spacing: .3px; opacity: .8; }
+.chat-input-row { display: flex; gap: 6px; }
+.chat-input {
+  flex: 1 1 auto; min-width: 0; padding: 10px; border: 1px solid #c8923c; border-radius: 8px; background: #211a14;
+  color: #f3e3c3; font-family: inherit; font-size: 15px; text-transform: none;
+  user-select: text; -webkit-user-select: text;
+}
+.chat-input::placeholder { color: #9d8c73; }
+.chat-input:focus { outline: 2px solid #ffd77a; outline-offset: 1px; }
+.chat-send {
+  flex: 0 0 auto; padding: 10px 16px; border: 1px solid #5a3a12; border-radius: 8px; cursor: pointer;
+  background: linear-gradient(#d9a24a, #a06a22); color: #2a1a08; font-family: inherit; font-weight: 700; font-size: 15px; text-align: center;
+}
+.chat-send:active { transform: scale(.97); }
+.chat-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-quick button { flex: 1 1 45%; padding: 8px 6px; border-radius: 8px; border: 1px solid #6e4f2c; background: #2b231c; color: #f3e3c3; font-size: 12px; text-align: center; cursor: pointer; }
+.chat-quick button:active { transform: scale(.97); }
+.pvp-chat { display: flex; flex-direction: column; gap: 6px; }
