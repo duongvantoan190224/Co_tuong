@@ -1,11 +1,10 @@
-import { BoardEngine, RED, BLACK, colorOf } from './engine.js';
+import { BoardEngine, RED, BLACK, ROWS, COLS, colorOf } from './engine.js';
 import { LocalBotAdapter } from './adapter.js';
 import { LEVELS } from './ai.js';
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
-  equalTo, get, getDatabase, onChildAdded, onDisconnect, onValue, orderByChild, push, query,
-  ref, remove, runTransaction, serverTimestamp, set, update,
+  child, get, getDatabase, onChildAdded, onDisconnect, onValue, push, ref, runTransaction, serverTimestamp, set, update,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -34,6 +33,23 @@ const QUICK_CHATS = ['Chào bạn, chúc chơi vui!', 'Nước đi hay đấy!',
 const EMOJIS = ['😀', '😎', '😅', '😭', '😡', '👍', '👏', '🤝'];
 const opposite = (color) => color === RED ? BLACK : RED;
 const roomSide = (color) => color === RED ? 'red' : 'black';
+// ---------- Cấu trúc Realtime Database cho Đấu Đối Kháng (PvP) ----------
+// pvp_lobbies/{lobbyId}: { name, createdBy, createdAt, rooms: { {roomId}: {...} } }
+// pvp_lobbies/{lobbyId}/rooms/{roomId}: {
+//   name, createdBy, createdAt,
+//   status: 'waiting' | 'playing' | 'finished',
+//   waiting: { id, name, at } | null,                        // nguoi dang bam "Tim doi thu"
+//   players: { red: {id,name,online}, black: {id,name,online} } | null,
+//   turn, lastMove, chat, winner, startedAt,
+// }
+// Node goc tren Realtime Database. Neu Rules cua ban chua mo 'pvp_lobbies', hay cap nhat Rules
+// (xem README.md) hoac doi PVP_ROOT sang mot node khac duoc phep doc/ghi.
+const PVP_ROOT = 'pvp_lobbies';
+const DEFAULT_LOBBIES = [
+  ['mien-bac', 'Miền Bắc'],
+  ['mien-trung', 'Miền Trung'],
+  ['mien-nam', 'Miền Nam'],
+];
 const newPlayerId = () => window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const newRoomCode = () => {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -93,9 +109,15 @@ class App {
     this.level = 'medium';
     this.playerId = newPlayerId();
     this.playerColor = RED;
+    this.flipped = false;
     this.match = null;
     this.roomData = null;
     this.roomUnsubscribers = [];
+    this.pvpUnsubscribers = [];
+    this.pvp = { lobbyId: null, lobbyName: '', roomId: null, roomName: '' };
+    this.pvpView = null;
+    this.pvpUI = null;
+    this.pvpWaiting = false;
     this.processedMoveId = null;
     this.animatingMove = null;
     this.emojiCount = 0;
@@ -139,19 +161,43 @@ class App {
     tt.textContent = 'CỜ TƯỚNG';
   }
 
+  // Nguoi choi cam quan den (phong online) thi lat ban co de quan minh nam duoi.
+  // Chi lat toa do khi ve, KHONG xoay ca SVG, nhe vay chu tren quan co va chu song
+  // luon doc duoc (khong bi lat nguoc) va bong do / highlight van dung chieu sang.
+  setFlipped(flipped) {
+    this.flipped = !!flipped;
+    this.svg.classList.toggle('board-flipped', this.flipped);
+  }
+
+  viewX(c) { return px(this.flipped ? COLS - 1 - c : c); }
+  viewY(r) { return py(this.flipped ? ROWS - 1 - r : r); }
+
   bindUI() {
-    const chat = $('chat-panel'), emo = $('emoji-panel');
+    const chat = $('chat-panel'), emo = $('emoji-panel'), quick = $('chat-quick');
     QUICK_CHATS.forEach((txt) => {
       const b = document.createElement('button'); b.textContent = txt;
       b.onclick = () => { chat.hidden = true; this.sendChat(txt); };
-      chat.appendChild(b);
+      quick.appendChild(b);
     });
     EMOJIS.forEach((em) => {
       const b = document.createElement('button'); b.textContent = em;
       b.onclick = () => { emo.hidden = true; this.emojiCount++; $('emoji-count').textContent = this.emojiCount; this.sendChat(em); };
       emo.appendChild(b);
     });
-    $('btn-chat').onclick = () => { emo.hidden = true; chat.hidden = !chat.hidden; };
+    const chatInput = $('chat-input');
+    const submitChat = () => {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      this.sendChat(text);
+    };
+    $('chat-send').onclick = submitChat;
+    chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitChat(); } });
+    $('btn-chat').onclick = () => {
+      emo.hidden = true;
+      chat.hidden = !chat.hidden;
+      if (!chat.hidden) { this.scrollChatLog('chat-log'); chatInput.focus(); }
+    };
     $('btn-emoji').onclick = () => { chat.hidden = true; emo.hidden = !emo.hidden; };
     $('btn-back-lobby').onclick = () => this.returnToLobby();
     $('btn-menu').onclick = () => { $('menu-modal').hidden = false; };
@@ -183,15 +229,12 @@ class App {
     $('tool-ranking').onclick = () => this.openLobbyDialog('Bảng xếp hạng', 'Bảng xếp hạng trực tuyến chưa được kết nối. Hãy quay lại sau nhé!');
     $('tool-help').onclick = () => this.openLobbyDialog('Bạn bè & Luật chơi', 'Luật cờ tướng: chiếu hết tướng đối phương để thắng. Tướng không được ra ngoài cung; hai tướng không được nhìn thẳng mặt nhau. Tính năng bạn bè trực tuyến chưa được kết nối.');
     $('tool-share').onclick = () => this.shareGame();
-    $('lobby-modal-close').onclick = () => {
-      if (this.match && !this.match.started) this.leaveOnlineMatch();
-      $('lobby-modal').hidden = true;
-    };
+    $('lobby-modal-close').onclick = () => this.closePvpDialog();
   }
 
   startBossGame() {
     this.playerColor = RED;
-    this.svg.classList.remove('board-flipped');
+    this.setFlipped(false);
     $('lobby-screen').hidden = true;
     $('game-screen').hidden = false;
     this.newGame();
@@ -200,6 +243,8 @@ class App {
   returnToLobby() {
     clearInterval(this.timer);
     this.leaveOnlineMatch();
+    this.clearPvpListeners();
+    this.pvpView = null;
     this.adapter.resign();
     this.over = true; this.thinking = false; this.selected = null; this.moves = [];
     $('menu-modal').hidden = true;
@@ -236,25 +281,133 @@ class App {
     $('lobby-modal').hidden = false;
   }
 
-  openRoomDialog() {
-    $('lobby-modal-title').textContent = 'Đấu Đối Kháng';
-    const content = $('lobby-modal-content'); content.replaceChildren();
-    const intro = document.createElement('p'); intro.textContent = 'Tạo phòng, nhập mã phòng hoặc tìm đối thủ ngẫu nhiên.';
-    const input = document.createElement('input');
-    input.className = 'room-code-input'; input.type = 'text'; input.maxLength = 6;
-    input.placeholder = 'Nhập mã phòng'; input.setAttribute('aria-label', 'Mã phòng');
-    const notice = document.createElement('p'); notice.className = 'lobby-notice'; notice.setAttribute('aria-live', 'polite');
-    content.append(intro, input, notice);
-    const actions = $('lobby-modal-actions'); actions.replaceChildren();
-    const addButton = (label, callback) => {
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'btn';
-      button.textContent = label; button.onclick = () => callback(notice); actions.appendChild(button);
-    };
-    addButton('Tạo phòng mới', (status) => this.createRoom(false, status));
-    addButton('Vào phòng', (status) => this.joinRoom(input.value, status));
-    addButton('Tìm trận ngẫu nhiên', (status) => this.findRandomRoom(status));
+  // ===== Bước 1: danh sách Khu vực (Sảnh) =====
+  async openRoomDialog() {
     $('lobby-modal').hidden = false;
-    input.focus();
+    await this.showLobbyList();
+  }
+
+  closePvpDialog() {
+    if (this.match && !this.match.started) this.leaveOnlineMatch();
+    this.clearPvpListeners();
+    this.pvpView = null;
+    $('lobby-modal').hidden = true;
+  }
+
+  clearPvpListeners() {
+    this.pvpUnsubscribers.forEach((unsubscribe) => unsubscribe());
+    this.pvpUnsubscribers = [];
+  }
+
+  async ensureOnline(noticeEl) {
+    if (!database || !auth) {
+      noticeEl.textContent = 'Hãy điền cấu hình Firebase ở đầu file js/app.js để bật đấu trực tuyến.';
+      return false;
+    }
+    try { await this.authenticate(); return true; }
+    catch (error) { noticeEl.textContent = error.message || 'Không thể kết nối Firebase.'; return false; }
+  }
+
+  async showLobbyList() {
+    this.clearPvpListeners();
+    this.pvpView = 'lobbies';
+    this.pvp = { lobbyId: null, lobbyName: '', roomId: null, roomName: '' };
+    this.pvpUI = null;
+    if (this.match && !this.match.started) this.match = null;
+    $('lobby-modal-title').textContent = 'Khu vực (Sảnh)';
+    const content = $('lobby-modal-content'); content.replaceChildren();
+    const actions = $('lobby-modal-actions'); actions.replaceChildren();
+
+    const intro = document.createElement('p');
+    intro.textContent = 'Chọn khu vực để vào phòng đấu, hoặc tạo khu vực mới.';
+    const list = document.createElement('div'); list.className = 'pvp-list';
+    const loading = document.createElement('p'); loading.className = 'pvp-empty'; loading.textContent = 'Đang tải danh sách khu vực...';
+    list.appendChild(loading);
+    const notice = document.createElement('p'); notice.className = 'lobby-notice'; notice.setAttribute('aria-live', 'polite');
+    const form = document.createElement('div'); form.className = 'pvp-form';
+    const input = document.createElement('input');
+    input.className = 'pvp-input'; input.type = 'text'; input.maxLength = 24;
+    input.placeholder = 'Tên khu vực mới (vd: Miền Tây)'; input.setAttribute('aria-label', 'Tên khu vực mới');
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'btn'; add.textContent = 'Tạo khu vực';
+    add.onclick = () => this.createLobby(input, notice);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.createLobby(input, notice); });
+    form.append(input, add);
+    content.append(intro, list, notice, form);
+
+    if (!(await this.ensureOnline(notice))) return;
+    await this.seedDefaultLobbies();
+    const unsubscribe = onValue(this.pvpLobbiesRef(), (snapshot) => {
+      if (this.pvpView !== 'lobbies') return;
+      this.renderLobbyList(list, snapshot.val() || {});
+    }, (error) => {
+      notice.textContent = this.pvpErrorText(error);
+      const failed = document.createElement('p'); failed.className = 'pvp-empty';
+      failed.textContent = 'Không tải được danh sách khu vực.';
+      list.replaceChildren(failed);
+    });
+    this.pvpUnsubscribers.push(unsubscribe);
+  }
+
+  renderLobbyList(listEl, lobbies) {
+    const entries = Object.entries(lobbies)
+      .map(([id, lobby]) => ({
+        id,
+        name: (lobby && lobby.name) || 'Khu vực',
+        rooms: Object.values((lobby && lobby.rooms) || {}),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    listEl.replaceChildren();
+    if (!entries.length) {
+      const empty = document.createElement('p'); empty.className = 'pvp-empty';
+      empty.textContent = 'Chưa có khu vực nào. Hãy tạo khu vực đầu tiên!';
+      listEl.appendChild(empty);
+      return;
+    }
+    entries.forEach(({ id, name, rooms }) => {
+      const playing = rooms.filter((room) => room && room.status === 'playing').length;
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'pvp-item';
+      const title = document.createElement('span'); title.className = 'pvp-item-name'; title.textContent = name;
+      const meta = document.createElement('span'); meta.className = 'pvp-item-meta';
+      meta.textContent = `${rooms.length} phòng • ${rooms.length - playing} đang chờ • ${playing} đang đấu`;
+      button.append(title, meta);
+      button.onclick = () => this.showRoomList(id, name);
+      listEl.appendChild(button);
+    });
+  }
+
+  // Tao san 3 khu vuc mac dinh (Mien Bac / Trung / Nam) neu database con trong.
+  async seedDefaultLobbies() {
+    try {
+      const snapshot = await get(this.pvpLobbiesRef());
+      if (snapshot.exists()) return;
+      await Promise.all(DEFAULT_LOBBIES.map(([id, name]) =>
+        runTransaction(this.pvpLobbyRef(id), (current) => current === null
+          ? { name, createdBy: this.playerId, createdAt: Date.now() }
+          : undefined).catch(() => {})));
+    } catch {}
+  }
+
+  async createLobby(input, notice) {
+    const name = input.value.trim();
+    if (!name) { notice.textContent = 'Vui lòng nhập tên khu vực.'; return; }
+    if (!(await this.ensureOnline(notice))) return;
+    notice.textContent = 'Đang tạo khu vực...';
+    try {
+      let lobbyId = null;
+      for (let attempt = 0; attempt < 5 && !lobbyId; attempt++) {
+        const candidate = newRoomCode();
+        const result = await runTransaction(this.pvpLobbyRef(candidate), (current) => current === null
+          ? { name, createdBy: this.playerId, createdAt: Date.now() }
+          : undefined);
+        if (result.committed) lobbyId = candidate;
+      }
+      if (!lobbyId) throw new Error('Không thể tạo khu vực, vui lòng thử lại.');
+      input.value = '';
+      this.showRoomList(lobbyId, name);
+    } catch (error) {
+      notice.textContent = this.pvpErrorText(error);
+    }
   }
 
   async authenticate() {
@@ -263,168 +416,396 @@ class App {
     this.playerId = auth.currentUser.uid;
   }
 
-  roomRef(roomId) { return ref(database, `rooms/${roomId}`); }
+  pvpLobbiesRef() { return ref(database, PVP_ROOT); }
+  pvpLobbyRef(lobbyId) { return ref(database, `${PVP_ROOT}/${lobbyId}`); }
+  pvpRoomsRef(lobbyId) { return ref(database, `${PVP_ROOT}/${lobbyId}/rooms`); }
+  pvpRoomRef(lobbyId, roomId) { return ref(database, `${PVP_ROOT}/${lobbyId}/rooms/${roomId}`); }
 
-  async createRoom(isPublic, status) {
-    if (!database) {
-      status.textContent = 'Hãy điền cấu hình Firebase ở đầu file js/app.js để bật đấu trực tuyến.';
+  // Doi loi Firebase thanh thong bao de hieu (dac biet la loi quyen Rules).
+  pvpErrorText(error) {
+    const code = String(error && error.code || '').toLowerCase();
+    const message = String(error && error.message || '');
+    if (code.includes('permission') || /permission|denied/i.test(message)) {
+      return 'Firebase từ chối quyền truy cập node "' + PVP_ROOT + '". Hãy mở Firebase Console → Realtime Database → Rules và cấp quyền đọc/ghi cho node này (xem README.md).';
+    }
+    if (!navigator.onLine) return 'Mất kết nối Internet. Hãy kiểm tra mạng rồi thử lại.';
+    return message || 'Không kết nối được tới Firebase. Hãy thử lại.';
+  }
+
+  // Dung trong van dau: phong hien tai nam trong khu vuc (lobby) cua tran.
+  roomRef(roomId) {
+    const id = roomId || this.match?.roomId || this.pvp?.roomId;
+    const lobbyId = this.match?.lobbyId || this.pvp?.lobbyId;
+    return this.pvpRoomRef(lobbyId, id);
+  }
+
+  // ===== Bước 2: danh sách Phòng đấu trong Khu vực =====
+  async showRoomList(lobbyId, lobbyName) {
+    this.clearPvpListeners();
+    this.pvpView = 'rooms';
+    this.pvp = { lobbyId, lobbyName, roomId: null, roomName: '' };
+    this.pvpUI = null;
+    if (this.match && !this.match.started) this.match = null;
+    $('lobby-modal-title').textContent = lobbyName || 'Phòng đấu';
+    const content = $('lobby-modal-content'); content.replaceChildren();
+    const actions = $('lobby-modal-actions'); actions.replaceChildren();
+
+    const intro = document.createElement('p');
+    intro.textContent = 'Chọn phòng đấu để vào, hoặc tạo phòng mới trong khu vực này.';
+    const list = document.createElement('div'); list.className = 'pvp-list';
+    const loading = document.createElement('p'); loading.className = 'pvp-empty'; loading.textContent = 'Đang tải danh sách phòng...';
+    list.appendChild(loading);
+    const notice = document.createElement('p'); notice.className = 'lobby-notice'; notice.setAttribute('aria-live', 'polite');
+    const form = document.createElement('div'); form.className = 'pvp-form';
+    const input = document.createElement('input');
+    input.className = 'pvp-input'; input.type = 'text'; input.maxLength = 24;
+    input.placeholder = 'Tên phòng mới (vd: Phòng Đông Tà)'; input.setAttribute('aria-label', 'Tên phòng mới');
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'btn'; add.textContent = 'Tạo phòng';
+    add.onclick = () => this.createPvpRoom(input, notice);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.createPvpRoom(input, notice); });
+    form.append(input, add);
+    content.append(intro, list, notice, form);
+
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'btn btn-ghost'; back.textContent = '← Về danh sách khu vực';
+    back.onclick = () => this.showLobbyList();
+    actions.appendChild(back);
+
+    if (!(await this.ensureOnline(notice))) return;
+    const unsubscribe = onValue(this.pvpRoomsRef(lobbyId), (snapshot) => {
+      if (this.pvpView !== 'rooms') return;
+      this.renderRoomList(list, snapshot.val() || {});
+    }, (error) => {
+      notice.textContent = this.pvpErrorText(error);
+      const failed = document.createElement('p'); failed.className = 'pvp-empty';
+      failed.textContent = 'Không tải được danh sách phòng.';
+      list.replaceChildren(failed);
+    });
+    this.pvpUnsubscribers.push(unsubscribe);
+  }
+
+  renderRoomList(listEl, rooms) {
+    const entries = Object.entries(rooms)
+      .map(([id, room]) => ({ id, ...(room || {}) }))
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'vi'));
+    listEl.replaceChildren();
+    if (!entries.length) {
+      const empty = document.createElement('p'); empty.className = 'pvp-empty';
+      empty.textContent = 'Chưa có phòng nào trong khu vực này. Hãy tạo phòng đầu tiên!';
+      listEl.appendChild(empty);
       return;
     }
-    status.textContent = 'Đang tạo phòng...';
+    entries.forEach((room) => {
+      const status = room.status === 'playing' ? 'playing' : room.status === 'finished' ? 'finished' : 'waiting';
+      const label = { waiting: 'Đang chờ', playing: 'Đang đấu', finished: 'Đã kết thúc' }[status];
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'pvp-item';
+      const title = document.createElement('span'); title.className = 'pvp-item-name';
+      title.textContent = room.name || 'Phòng đấu';
+      const meta = document.createElement('span'); meta.className = 'pvp-item-meta';
+      const chip = document.createElement('span'); chip.className = `pvp-chip pvp-chip-${status}`; chip.textContent = label;
+      const detail = document.createElement('span');
+      detail.textContent = status === 'waiting'
+        ? (room.waiting?.id ? `Đang chờ: ${room.waiting.name || 'Kỳ Thủ'}` : 'Phòng trống')
+        : status === 'playing' ? 'Có 2 kỳ thủ đang giao đấu' : 'Có thể vào tìm đối thủ mới';
+      meta.append(chip, detail);
+      button.append(title, meta);
+      button.onclick = () => this.showRoomView(room.id, room.name || 'Phòng đấu');
+      listEl.appendChild(button);
+    });
+  }
+
+  async createPvpRoom(input, notice) {
+    const name = input.value.trim();
+    if (!name) { notice.textContent = 'Vui lòng nhập tên phòng.'; return; }
+    if (!(await this.ensureOnline(notice))) return;
+    const lobbyId = this.pvp?.lobbyId;
+    if (!lobbyId) { notice.textContent = 'Chưa chọn khu vực.'; return; }
+    notice.textContent = 'Đang tạo phòng...';
     try {
-      await this.authenticate();
-      let roomId, committed = false;
-      for (let attempt = 0; attempt < 5 && !committed; attempt++) {
-        roomId = newRoomCode();
-        const result = await runTransaction(this.roomRef(roomId), (current) => current === null ? {
-          roomId,
+      let roomId = null;
+      for (let attempt = 0; attempt < 5 && !roomId; attempt++) {
+        const candidate = newRoomCode();
+        const result = await runTransaction(this.pvpRoomRef(lobbyId, candidate), (current) => current === null ? {
+          name,
+          createdBy: this.playerId,
+          createdAt: Date.now(),
           status: 'waiting',
-          isPublic,
-          players: { red: { id: this.playerId, name: 'Kỳ Thủ 1', online: true }, black: null },
+          waiting: null,
+          players: null,
           turn: 'red',
           lastMove: null,
           chat: null,
-          createdAt: serverTimestamp(),
+          winner: null,
         } : undefined);
-        committed = result.committed;
+        if (result.committed) roomId = candidate;
       }
-      if (!committed) throw new Error('Không thể tạo mã phòng, vui lòng thử lại.');
-      this.match = { roomId, color: RED, isOwner: true, isPublic, started: false };
-      await this.prepareDisconnect(roomId, RED, true);
-      this.listenToRoom(roomId, status);
-      this.showWaitingRoom(roomId, status, isPublic);
+      if (!roomId) throw new Error('Không thể tạo phòng, vui lòng thử lại.');
+      input.value = '';
+      this.showRoomView(roomId, name);
     } catch (error) {
-      status.textContent = error.message || 'Không thể tạo phòng. Hãy kiểm tra cấu hình và quyền Firebase.';
+      notice.textContent = this.pvpErrorText(error);
     }
   }
 
-  async joinRoom(rawCode, status) {
-    if (!database) {
-      status.textContent = 'Hãy điền cấu hình Firebase ở đầu file js/app.js để bật đấu trực tuyến.';
+  // ===== Bước 3: vào Phòng đấu → Tìm & ghép đối thủ =====
+  showRoomView(roomId, roomName) {
+    this.clearPvpListeners();
+    this.pvpView = 'room';
+    this.pvp = { ...(this.pvp || {}), roomId, roomName };
+    this.pvpWaiting = false;
+    this.match = { lobbyId: this.pvp.lobbyId, roomId, color: null, started: false };
+    $('lobby-modal-title').textContent = roomName || 'Phòng đấu';
+    const content = $('lobby-modal-content'); content.replaceChildren();
+    const head = document.createElement('p'); head.className = 'pvp-room-head';
+    head.textContent = `Khu vực: ${this.pvp.lobbyName || '—'}`;
+    const statusEl = document.createElement('p'); statusEl.className = 'pvp-room-status';
+    statusEl.textContent = 'Đang tải phòng...';
+
+    // Khung chat với đối thủ ngay trong phòng chờ (dùng chung node chat của phòng với lúc vào ván).
+    const chatWrap = document.createElement('div'); chatWrap.className = 'pvp-chat';
+    const chatLog = document.createElement('div'); chatLog.id = 'pvp-chat-log'; chatLog.className = 'chat-log';
+    chatLog.setAttribute('aria-live', 'polite');
+    const chatRow = document.createElement('div'); chatRow.className = 'chat-input-row';
+    const chatInput = document.createElement('input');
+    chatInput.id = 'pvp-chat-input'; chatInput.className = 'chat-input'; chatInput.type = 'text';
+    chatInput.maxLength = 120; chatInput.placeholder = 'Nhắn cho đối thủ...'; chatInput.autocomplete = 'off';
+    chatInput.setAttribute('aria-label', 'Tin nhắn phòng chờ');
+    const chatSend = document.createElement('button');
+    chatSend.id = 'pvp-chat-send'; chatSend.className = 'chat-send'; chatSend.type = 'button'; chatSend.textContent = 'Gửi';
+    const submitRoomChat = () => {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      this.sendChat(text);
+    };
+    chatSend.onclick = submitRoomChat;
+    chatInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitRoomChat(); } });
+    chatRow.append(chatInput, chatSend);
+    chatWrap.append(chatLog, chatRow);
+
+    const noticeEl = document.createElement('p'); noticeEl.className = 'lobby-notice'; noticeEl.setAttribute('aria-live', 'polite');
+    content.append(head, statusEl, chatWrap, noticeEl);
+    const actions = $('lobby-modal-actions'); actions.replaceChildren();
+    this.pvpUI = { statusEl, noticeEl, actionsEl: actions };
+    this.renderRoomActions({ status: 'waiting' });
+    const unsubscribe = onValue(this.pvpRoomRef(this.pvp.lobbyId, roomId),
+      (snapshot) => this.onPvpRoomSnapshot(snapshot),
+      (error) => { noticeEl.textContent = this.pvpErrorText(error); });
+    this.pvpUnsubscribers.push(unsubscribe);
+    this.listenToRoomChat();
+  }
+
+  // Callback duy nhất cho node phòng: cập nhật UI phòng chờ VÀ điều khiển ván đấu.
+  onPvpRoomSnapshot(snapshot) {
+    const room = snapshot.val();
+    const roomId = this.pvp?.roomId;
+    if (!room) {
+      if (this.match && this.match.roomId === roomId && !this.match.started) {
+        const { lobbyId, lobbyName } = this.pvp || {};
+        this.resetOnlineMatch();
+        if (lobbyId) this.showRoomList(lobbyId, lobbyName); else this.showLobbyList();
+      }
       return;
     }
-    const roomId = rawCode.toUpperCase().trim();
-    if (!roomId) { status.textContent = 'Vui lòng nhập mã phòng.'; return; }
-    status.textContent = 'Đang kiểm tra phòng...';
-    try {
-      await this.authenticate();
-      const joined = await this.claimBlackSeat(roomId);
-      if (!joined) { status.textContent = 'Phòng không tồn tại hoặc đã đầy!'; return; }
-      this.match = { roomId, color: BLACK, isOwner: false, isPublic: false, started: false };
-      await this.prepareDisconnect(roomId, BLACK);
-      this.listenToRoom(roomId, status);
-    } catch (error) {
-      status.textContent = error.message || 'Không thể vào phòng. Hãy kiểm tra kết nối Firebase.';
-    }
-  }
-
-  async claimBlackSeat(roomId) {
-    const result = await runTransaction(this.roomRef(roomId), (room) => {
-      if (!room || room.status !== 'waiting' || room.players?.black) return;
-      room.players = room.players || {};
-      room.players.black = { id: this.playerId, name: 'Kỳ Thủ 2', online: true };
-      room.status = 'playing';
-      return room;
-    });
-    return result.committed;
-  }
-
-  async findRandomRoom(status) {
-    if (!database) {
-      status.textContent = 'Hãy điền cấu hình Firebase ở đầu file js/app.js để bật đấu trực tuyến.';
+    this.roomData = room;
+    if (this.match?.started) {
+      this.updatePlayerLabels(room);
+      if (room.status === 'playing') this.handleOpponentDisconnect(room);
+      if (room.status === 'finished' && !this.over) {
+        const won = room.winner === roomSide(this.match.color);
+        this.endGame(won ? 'win' : room.winner ? 'lose' : 'draw',
+          won ? 'Đối thủ đã thoát trận — Bạn thắng!' : room.winner ? 'Bạn đã thua ván đấu.' : 'Ván đấu kết thúc hòa.');
+      }
       return;
     }
-    status.textContent = 'Đang tìm đối thủ...';
-    try {
-      await this.authenticate();
-      const snapshot = await get(query(ref(database, 'rooms'), orderByChild('status'), equalTo('waiting')));
-      const waiting = snapshot.val();
-      for (const [roomId, room] of Object.entries(waiting || {})) {
-        if (room?.isPublic && room.players?.black == null && await this.claimBlackSeat(roomId)) {
-          this.match = { roomId, color: BLACK, isOwner: false, isPublic: true, started: false };
-          await this.prepareDisconnect(roomId, BLACK);
-          this.listenToRoom(roomId, status);
-          return;
-        }
-      }
-      await this.createRoom(true, status);
-    } catch (error) {
-      status.textContent = error.message || 'Không thể tìm trận. Hãy kiểm tra kết nối Firebase.';
+    if (this.pvpView !== 'room') return;
+    const side = room.players?.red?.id === this.playerId ? 'red'
+      : room.players?.black?.id === this.playerId ? 'black' : null;
+    if (room.status === 'playing' && side) { this.startOnlineGame(room); return; }
+    this.pvpWaiting = room.waiting?.id === this.playerId;
+    this.renderRoomStatus(room);
+  }
+
+  renderRoomStatus(room) {
+    const ui = this.pvpUI; if (!ui) return;
+    if (room.status === 'playing') ui.statusEl.textContent = 'Phòng đang có ván đấu. Hãy quay lại sau hoặc chọn phòng khác.';
+    else if (this.pvpWaiting) ui.statusEl.textContent = 'Bạn đang chờ đối thủ trong phòng này...';
+    else if (room.waiting?.id) ui.statusEl.textContent = `Đang có người chờ: ${room.waiting.name || 'Kỳ Thủ'}. Bấm "Tìm đối thủ" để ghép cặp ngay.`;
+    else ui.statusEl.textContent = 'Phòng hiện chưa có ai. Bấm "Tìm đối thủ" để bắt đầu.';
+    this.renderRoomActions(room);
+  }
+
+  renderRoomActions(room) {
+    const ui = this.pvpUI; if (!ui) return;
+    const actions = ui.actionsEl; actions.replaceChildren();
+    const playing = room?.status === 'playing';
+    const primary = document.createElement('button');
+    primary.type = 'button'; primary.className = 'btn';
+    if (playing) {
+      primary.textContent = 'Phòng đang đấu';
+      primary.disabled = true;
+    } else if (this.pvpWaiting) {
+      primary.textContent = 'Hủy tìm';
+      primary.onclick = () => this.cancelSearch();
+    } else {
+      primary.textContent = 'Tìm đối thủ';
+      primary.onclick = () => this.searchOpponent();
     }
+    const leave = document.createElement('button');
+    leave.type = 'button'; leave.className = 'btn btn-ghost'; leave.textContent = 'Rời phòng';
+    leave.onclick = () => this.leaveRoomView();
+    actions.append(primary, leave);
   }
 
-  showWaitingRoom(roomId, status, isPublic) {
-    const content = $('lobby-modal-content');
-    content.replaceChildren();
-    const message = document.createElement('p');
-    message.textContent = isPublic ? 'Đang tìm đối thủ...' : 'Đang chờ đối thủ vào phòng.';
-    const code = document.createElement('strong');
-    code.className = 'room-code';
-    code.textContent = roomId;
-    const notice = document.createElement('p');
-    notice.className = 'lobby-notice';
-    notice.setAttribute('aria-live', 'polite');
-    notice.textContent = isPublic ? '' : 'Gửi mã phòng này cho bạn bè để bắt đầu.';
-    content.append(message, code, notice);
-    if (status) status.textContent = '';
-    const actions = $('lobby-modal-actions');
-    actions.replaceChildren();
-    const copy = document.createElement('button');
-    copy.type = 'button'; copy.className = 'btn'; copy.textContent = 'Copy mã phòng';
-    copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(roomId); notice.textContent = 'Đã sao chép mã phòng.'; }
-      catch { notice.textContent = `Mã phòng: ${roomId}`; }
-    };
-    const cancel = document.createElement('button');
-    cancel.type = 'button'; cancel.className = 'btn btn-ghost'; cancel.textContent = 'Hủy phòng';
-    cancel.onclick = async () => {
-      try { await remove(this.roomRef(roomId)); }
-      finally { this.resetOnlineMatch(); $('lobby-modal').hidden = true; }
-    };
-    actions.append(copy, cancel);
-  }
-
-  async prepareDisconnect(roomId, color, waitingOwner = false) {
-    const room = this.roomRef(roomId);
-    if (waitingOwner) await onDisconnect(room).remove();
-    await onDisconnect(ref(database, `rooms/${roomId}/players/${roomSide(color)}/online`)).set(false);
-  }
-
-  listenToRoom(roomId, statusElement) {
-    const room = this.roomRef(roomId);
-    const unsubscribe = onValue(room, (snapshot) => {
-      const data = snapshot.val();
-      if (!data) {
-        if (this.match?.roomId === roomId && !this.match.started) {
-          if (statusElement) statusElement.textContent = 'Phòng đã bị hủy.';
-          this.resetOnlineMatch();
+  // Ghép đối thủ bằng 1 transaction atomic trên toàn node phòng:
+  //  - Nếu đã có người khác đang chờ (waiting.id !== mình) => ghép cặp, chia ghế Đỏ/Đen, chuyển 'playing'.
+  //  - Nếu chưa có ai => ghi mình vào 'waiting' và chờ (không bao giờ tự ghép với chính mình).
+  async searchOpponent() {
+    const ui = this.pvpUI; if (!ui || !this.match) return;
+    const notice = ui.noticeEl;
+    const { lobbyId, roomId } = this.pvp;
+    if (!(await this.ensureOnline(notice))) return;
+    notice.textContent = 'Đang tìm đối thủ...';
+    try {
+      const roomRef = this.pvpRoomRef(lobbyId, roomId);
+      const result = await runTransaction(roomRef, (room) => {
+        if (!room) return undefined;                      // phòng đã bị xóa
+        if (room.status === 'playing') return undefined;   // đang có ván, không vào được
+        const waiting = room.waiting;
+        if (waiting && waiting.id && waiting.id !== this.playerId) {
+          room.players = {
+            red: { id: waiting.id, name: waiting.name || 'Kỳ Thủ 1', online: true },
+            black: { id: this.playerId, name: 'Kỳ Thủ 2', online: true },
+          };
+          room.status = 'playing';
+          room.waiting = null;
+          room.turn = 'red';
+          room.lastMove = null;
+          room.winner = null;
+          room.startedAt = Date.now();
+          return room;   // giu nguyen 'chat' de cuoc tro chuyen luc cho tiep tuc vao van
         }
+        if (room.status !== 'waiting') {                   // phòng vừa xong ván cũ -> dọn bàn, về trạng thái chờ
+          room.status = 'waiting';
+          room.players = null;
+          room.turn = 'red';
+          room.lastMove = null;
+          room.chat = null;
+          room.winner = null;
+        }
+        room.waiting = { id: this.playerId, name: 'Kỳ Thủ', at: Date.now() };
+        return room;
+      });
+      if (!result.committed) {
+        notice.textContent = 'Không thể vào phòng lúc này (phòng đang có ván hoặc vừa bị xóa). Hãy thử lại.';
         return;
       }
-      this.roomData = data;
-      if (data.status === 'playing' && this.match?.color === RED) {
-        onDisconnect(room).cancel().then(() =>
-          onDisconnect(ref(database, `rooms/${roomId}/players/red/online`)).set(false)).catch(() => {});
+      const room = result.snapshot.val() || {};
+      const paired = room.players?.red?.id === this.playerId || room.players?.black?.id === this.playerId;
+      if (paired) {
+        notice.textContent = 'Đã tìm thấy đối thủ! Đang vào ván...';
+      } else {
+        // Đang chờ: nếu đóng tab / mất mạng thì Realtime Database tự xóa trạng thái chờ.
+        await onDisconnect(child(roomRef, 'waiting')).remove().catch(() => {});
+        notice.textContent = 'Hiện chưa có đối thủ nào trong phòng, đang chờ người chơi khác...';
       }
-      this.updatePlayerLabels(data);
-      if (data.status === 'playing' && !this.match.started) this.startOnlineGame(data);
-      if (data.status === 'playing') this.handleOpponentDisconnect(data);
-      if (data.status === 'finished' && !this.over) {
-        const won = data.winner === roomSide(this.match.color);
-        this.endGame(won ? 'win' : data.winner ? 'lose' : 'draw',
-          won ? 'Đối thủ đã thoát trận — Bạn thắng!' : data.winner ? 'Bạn đã thua ván đấu.' : 'Ván đấu kết thúc hòa.');
-      }
-    }, (error) => {
-      if (statusElement) statusElement.textContent = error.message || 'Không thể theo dõi phòng đấu.';
-    });
-    this.roomUnsubscribers.push(unsubscribe);
-    const chatUnsubscribe = onChildAdded(ref(database, `rooms/${roomId}/chat`), (snapshot) => {
-      const message = snapshot.val();
-      if (message?.playerId && message.playerId !== this.playerId && typeof message.text === 'string') {
-        this.bubble('bubble-opp', message.text);
-      }
-    });
-    this.roomUnsubscribers.push(chatUnsubscribe);
+    } catch (error) {
+      notice.textContent = this.pvpErrorText(error);
+    }
+  }
+
+  // Xóa trạng thái chờ của mình (nếu có) bằng transaction để không đụng vào người khác.
+  async clearWaiting(lobbyId, roomId) {
+    try {
+      const roomRef = this.pvpRoomRef(lobbyId, roomId);
+      await runTransaction(roomRef, (room) => {
+        if (!room || room.status === 'playing') return undefined;
+        if (room.waiting?.id !== this.playerId) return undefined;
+        room.waiting = null;
+        return room;
+      });
+      await onDisconnect(child(roomRef, 'waiting')).cancel().catch(() => {});
+    } catch {}
+  }
+
+  async cancelSearch() {
+    const ui = this.pvpUI; if (!ui || !this.pvp?.roomId) return;
+    await this.clearWaiting(this.pvp.lobbyId, this.pvp.roomId);
+    this.pvpWaiting = false;
+    ui.noticeEl.textContent = 'Đã hủy tìm đối thủ.';
+    if (this.roomData) this.renderRoomStatus(this.roomData);
+    else this.renderRoomActions({ status: 'waiting' });
+  }
+
+  // Chỉ xóa phòng khi phòng trống (chưa có ván), không còn ai chờ và mình là người tạo phòng.
+  async removeRoomIfEmpty(lobbyId, roomId) {
+    try {
+      await runTransaction(this.pvpRoomRef(lobbyId, roomId), (room) => {
+        if (!room) return undefined;
+        if (room.status === 'playing') return undefined;
+        if (room.waiting?.id) return undefined;
+        if (room.players?.red?.id || room.players?.black?.id) return undefined;
+        if (room.createdBy !== this.playerId) return undefined;
+        return null;
+      });
+    } catch {}
+  }
+
+  async leaveRoomView() {
+    const { lobbyId, lobbyName } = this.pvp || {};
+    if (this.match && !this.match.started) await this.leaveOnlineMatch();
+    if (lobbyId) this.showRoomList(lobbyId, lobbyName); else this.showLobbyList();
+  }
+
+  // ---------- Chat với đối thủ (dùng chung node chat của phòng) ----------
+  myChatName() {
+    const side = this.match?.color ? roomSide(this.match.color) : null;
+    return (side && this.roomData?.players?.[side]?.name) || 'Kỳ Thủ';
+  }
+
+  scrollChatLog(containerId) {
+    const log = $(containerId);
+    if (log) log.scrollTop = log.scrollHeight;
+  }
+
+  // Vẽ 1 tin nhắn vào khung chat (dùng cho cả popup trong ván và khung chat phòng chờ).
+  appendChatMessage(containerId, message, mine) {
+    const log = $(containerId);
+    if (!log || !message || typeof message.text !== 'string') return;
+    const row = document.createElement('div');
+    row.className = 'chat-msg ' + (mine ? 'mine' : 'theirs');
+    const who = document.createElement('span'); who.className = 'chat-who';
+    who.textContent = mine ? 'Bạn' : (message.name || 'Đối thủ');
+    const body = document.createElement('span'); body.className = 'chat-text';
+    body.textContent = message.text;
+    row.append(who, body);
+    log.appendChild(row);
+    while (log.children.length > 60) log.removeChild(log.firstElementChild);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  renderChatLog(containerId, chat) {
+    const log = $(containerId);
+    if (!log) return;
+    log.replaceChildren();
+    Object.values(chat || {}).forEach((message) =>
+      this.appendChatMessage(containerId, message, message.playerId === this.playerId));
+  }
+
+  // Nhận tin nhắn mới của phòng (của đối thủ hoặc của chính mình) và hiển thị ở cả 2 khung chat.
+  onChatMessage(message) {
+    if (!message || typeof message.text !== 'string') return;
+    const mine = message.playerId === this.playerId;
+    this.appendChatMessage('chat-log', message, mine);
+    this.appendChatMessage('pvp-chat-log', message, mine);
+    if (!mine && this.match?.started && !this.over) this.bubble('bubble-opp', message.text);
+  }
+
+  // Nghe chat của phòng ngay từ lúc vào phòng chờ (trước khi vào ván).
+  listenToRoomChat() {
+    const unsubscribe = onChildAdded(child(this.roomRef(), 'chat'), (snapshot) => this.onChatMessage(snapshot.val()));
+    this.pvpUnsubscribers.push(unsubscribe);
   }
 
   handleOpponentDisconnect(room) {
@@ -441,7 +822,12 @@ class App {
   }
 
   startOnlineGame(room) {
+    const side = room.players?.red?.id === this.playerId ? 'red'
+      : room.players?.black?.id === this.playerId ? 'black' : null;
+    if (!side) return;
+    if (!this.match) this.match = { lobbyId: this.pvp?.lobbyId, roomId: this.pvp?.roomId };
     this.match.started = true;
+    this.match.color = side === 'red' ? RED : BLACK;
     this.playerColor = this.match.color;
     this.adapter.resign();
     this.engine.reset();
@@ -450,20 +836,26 @@ class App {
     this.processedMoveId = room.lastMove?.moveId || null;
     this.time = { [RED]: TIME_LIMIT, [BLACK]: TIME_LIMIT };
     this.turnTime = TURN_LIMIT;
-    this.svg.classList.toggle('board-flipped', this.playerColor === BLACK);
+    this.setFlipped(this.playerColor === BLACK);
     $('lobby-screen').hidden = true;
     $('game-screen').hidden = false;
     $('lobby-modal').hidden = true;
     $('check-banner').hidden = true;
+    $('chat-panel').hidden = true; $('emoji-panel').hidden = true;
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 1000);
     this.updatePlayerLabels(room);
     this.render(); this.renderClocks();
     this.listenToMoves();
+    // Chat trong van: tai lai lich su tin nhan cua phong (ke ca tin nhan luc cho doi thu).
+    this.renderChatLog('chat-log', room.chat);
+    // Ván đã bắt đầu: bỏ đăng ký dọn trạng thái chờ, thay bằng báo offline khi rớt mạng / đóng tab.
+    onDisconnect(child(this.roomRef(), 'waiting')).cancel().catch(() => {});
+    onDisconnect(child(this.roomRef(), `players/${side}/online`)).set(false).catch(() => {});
   }
 
   listenToMoves() {
-    const unsubscribe = onValue(ref(database, `rooms/${this.match.roomId}/lastMove`), (snapshot) => {
+    const unsubscribe = onValue(child(this.roomRef(), 'lastMove'), (snapshot) => {
       const move = snapshot.val();
       if (!move?.moveId || move.moveId === this.processedMoveId || move.playerId === this.playerId || this.over) return;
       this.processedMoveId = move.moveId;
@@ -478,13 +870,20 @@ class App {
   }
 
   async sendChat(text) {
-    this.bubble('bubble-me', text);
-    if (!this.match || !database) return;
+    const message = String(text == null ? '' : text).trim();
+    if (!message) return;
+    // Trong ván (hoặc chơi với máy): hiện bong bóng ngay; còn lúc chờ trong phòng PvP thì chỉ ghi vào khung chat.
+    if (!this.match || this.match.started) this.bubble('bubble-me', message);
+    if (!this.match || !database) {
+      // Chơi với máy (không có phòng online): chỉ ghi vào khung chat của máy, không gửi lên Firebase.
+      this.appendChatMessage('chat-log', { text: message }, true);
+      return;
+    }
     try {
-      await set(push(ref(database, `rooms/${this.match.roomId}/chat`)), {
+      await set(push(child(this.roomRef(), 'chat')), {
         playerId: this.playerId,
-        name: this.roomData?.players?.[roomSide(this.match.color)]?.name || 'Kỳ Thủ',
-        text,
+        name: this.myChatName(),
+        text: message,
         timestamp: serverTimestamp(),
       });
     } catch {}
@@ -521,14 +920,14 @@ class App {
 
   async leaveOnlineMatch() {
     if (!this.match || !database) return;
-    const { roomId, color, isOwner } = this.match;
+    const { lobbyId, roomId, color } = this.match;
     try {
       if (this.match.started && this.roomData?.status === 'playing') {
         await update(this.roomRef(roomId), { status: 'finished', winner: color === RED ? 'black' : 'red' });
-      } else if (isOwner) {
-        await remove(this.roomRef(roomId));
-      } else {
-        await set(ref(database, `rooms/${roomId}/players/${roomSide(color)}/online`), false);
+      } else if (!this.match.started) {
+        // Chưa vào ván: chỉ dọn trạng thái chờ của mình và xóa phòng nếu phòng trống và do mình tạo.
+        await this.clearWaiting(lobbyId, roomId);
+        await this.removeRoomIfEmpty(lobbyId, roomId);
       }
     } catch {}
     this.resetOnlineMatch();
@@ -537,8 +936,10 @@ class App {
   resetOnlineMatch() {
     this.roomUnsubscribers.forEach((unsubscribe) => unsubscribe());
     this.roomUnsubscribers = [];
+    this.clearPvpListeners();
     this.match = null; this.roomData = null; this.playerColor = RED;
-    this.svg.classList.remove('board-flipped');
+    this.pvpWaiting = false;
+    this.setFlipped(false);
   }
 
   async shareGame() {
@@ -621,8 +1022,9 @@ class App {
     $('chat-panel').hidden = true; $('emoji-panel').hidden = true;
     const pt = this.svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
     const p = pt.matrixTransform(this.svg.getScreenCTM().inverse());
-    const c = Math.round((p.x - MX) / CELL), r = Math.round((p.y - MY) / CELL);
+    let c = Math.round((p.x - MX) / CELL), r = Math.round((p.y - MY) / CELL);
     if (!BoardEngine.inside(r, c)) return;
+    if (this.flipped) { r = ROWS - 1 - r; c = COLS - 1 - c; }
     this.tapCell(r, c);
   }
 
@@ -695,18 +1097,18 @@ class App {
     const g = this.dynamic; g.replaceChildren();
     const e = this.engine;
     if (this.last) {
-      el('circle', { cx: px(this.last.from[1]), cy: py(this.last.from[0]), r: 5, class: 'last-from' }, g);
+      el('circle', { cx: this.viewX(this.last.from[1]), cy: this.viewY(this.last.from[0]), r: 5, class: 'last-from' }, g);
     }
     if (e.isInCheck(e.turn)) {
       const k = e.findKing(e.turn);
-      if (k) el('circle', { cx: px(k[1]), cy: py(k[0]), r: 19, class: 'king-check' }, g);
+      if (k) el('circle', { cx: this.viewX(k[1]), cy: this.viewY(k[0]), r: 19, class: 'king-check' }, g);
     }
     for (let r = 0; r < 10; r++) for (let c = 0; c < 9; c++) {
       const p = e.at(r, c); if (!p) continue;
       if (this.animatingMove && this.animatingMove.to[0] === r && this.animatingMove.to[1] === c) continue;
       const red = colorOf(p) === RED;
       const grp = el('g', { class: 'piece' + (this.selected && this.selected[0] === r && this.selected[1] === c ? ' selected' : '') }, g);
-      const x = px(c), y = py(r);
+      const x = this.viewX(c), y = this.viewY(r);
       el('ellipse', { cx: x + 2, cy: y + 9, rx: 21, ry: 17, class: 'piece-shadow' }, grp);
       el('circle', { cx: x, cy: y + 6, r: 18.5, class: 'piece-side' }, grp);
       el('circle', { cx: x, cy: y, r: 18.5, class: 'piece-body' }, grp);
@@ -721,7 +1123,7 @@ class App {
     if (this.animatingMove) {
       const { from, to, piece } = this.animatingMove;
       const red = colorOf(piece) === RED;
-      const x = px(from[1]), y = py(from[0]);
+      const x = this.viewX(from[1]), y = this.viewY(from[0]);
       const moving = el('g', { class: 'piece remote-move', transform: `translate(${x} ${y})` }, g);
       el('circle', { cx: 0, cy: 6, r: 18.5, class: 'piece-side' }, moving);
       el('circle', { cx: 0, cy: 0, r: 18.5, class: 'piece-body' }, moving);
@@ -730,13 +1132,14 @@ class App {
       label.textContent = CHARS[piece.toUpperCase()][red ? 0 : 1];
       const animation = el('animateTransform', {
         attributeName: 'transform', type: 'translate', from: '0 0',
-        to: `${px(to[1]) - x} ${py(to[0]) - y}`, dur: '240ms', fill: 'freeze',
+        to: `${this.viewX(to[1]) - x} ${this.viewY(to[0]) - y}`, dur: '240ms', fill: 'freeze',
       }, moving);
       animation.beginElement();
     }
     for (const [r, c] of this.moves) {
-      if (e.at(r, c)) el('circle', { cx: px(c), cy: py(r), r: 21, class: 'hint-capture' }, g);
-      else el('circle', { cx: px(c), cy: py(r), r: 6, class: 'hint-dot' }, g);
+      const hx = this.viewX(c), hy = this.viewY(r);
+      if (e.at(r, c)) el('circle', { cx: hx, cy: hy, r: 21, class: 'hint-capture' }, g);
+      else el('circle', { cx: hx, cy: hy, r: 6, class: 'hint-dot' }, g);
     }
   }
 }
